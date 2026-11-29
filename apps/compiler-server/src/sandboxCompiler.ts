@@ -1,5 +1,5 @@
 import { Sandbox } from '@vercel/sandbox';
-import type { ValidateTestCaseResponse } from './validateTestCase';
+import type { ValidateTestCaseResponse } from './validateTestCase.js';
 
 const directory = '/vercel/sandbox';
 

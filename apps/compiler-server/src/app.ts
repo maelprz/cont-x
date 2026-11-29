@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
-import { validateTestCase, ValidateTestCaseRequest } from './validateTestCase';
+import { validateTestCase, type ValidateTestCaseRequest } from './validateTestCase.js';
 
 export const compilerApp = express();
 

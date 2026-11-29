@@ -1,1 +1,1 @@
-export { compilerApp as default } from '../../../compiler-server/src/app';
+export { compilerApp as default } from '../../../compiler-server/src/app.js';

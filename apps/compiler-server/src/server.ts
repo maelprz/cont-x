@@ -1,10 +1,10 @@
 import 'dotenv/config';
 import { config } from 'dotenv';
 import { resolve } from 'node:path';
-import { compilerApp } from './app';
+import { compilerApp } from './app.js';
 
 // Use the same Supabase settings as the local teacher app unless overridden here.
-const teacherWeb = resolve(__dirname, '../../teacher-web');
+const teacherWeb = resolve(import.meta.dirname, '../../teacher-web');
 config({ path: ['.env.development.local', '.env.development', '.env.local', '.env']
   .map((file) => resolve(teacherWeb, file)) });
 

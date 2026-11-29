@@ -1,4 +1,4 @@
-import { compileSource, runBinary, makeWorkDir, cleanupDir } from './compiler';
+import { compileSource, runBinary, makeWorkDir, cleanupDir } from './compiler.js';
 
 // What the browser sends us for one test case validation.
 export interface ValidateTestCaseRequest {
@@ -38,7 +38,7 @@ export async function validateTestCase(
 ): Promise<ValidateTestCaseResponse> {
   const source = assembleSource(request);
   if (hosted || process.env.VERCEL === '1' || process.env.COMPILER_EXECUTION === 'sandbox') {
-    const { validateInSandbox } = await import('./sandboxCompiler');
+    const { validateInSandbox } = await import('./sandboxCompiler.js');
     return validateInSandbox(source, request.input, request.expectedOutput, request.timeLimitMs);
   }
 
