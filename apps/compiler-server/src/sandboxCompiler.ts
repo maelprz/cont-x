@@ -16,12 +16,16 @@ export async function validateInSandbox(
 
   try {
     if (!snapshotId) {
-      const gcc = await sandbox.runCommand('gcc', ['--version']);
+      // Keep a missing GCC executable inside the shell so the install can run.
+      const gcc = await sandbox.runCommand('bash', ['-c', 'command -v gcc']);
       if (gcc.exitCode !== 0) {
         const install = await sandbox.runCommand({
           cmd: 'timeout', args: ['--kill-after=2s', '60s', 'dnf', 'install', '-y', 'gcc'], sudo: true,
         });
-        if (install.exitCode !== 0) throw new Error('GCC could not be installed in the sandbox.');
+        if (install.exitCode !== 0) {
+          const diagnostics = (await install.stderr()).slice(-2000);
+          throw new Error(`Sandbox GCC install exited with code ${install.exitCode}: ${diagnostics}`);
+        }
       }
       await sandbox.update({ networkPolicy: 'deny-all' });
     }
