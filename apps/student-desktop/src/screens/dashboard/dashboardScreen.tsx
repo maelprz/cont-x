@@ -193,7 +193,7 @@ export function DashboardScreen(_props: DashboardScreenProps) {
                             : "bg-[rgba(239,68,68,0.15)] text-[#ef4444]"
                         }`}
                       >
-                        {entry.totalScore}% {entry.passed ? "Pass" : "Fail"}
+                        {entry.percentage}% {entry.passed ? "Pass" : "Fail"}
                       </span>
                     </td>
                     <td
