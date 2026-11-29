@@ -34,11 +34,17 @@ function assembleSource(request: ValidateTestCaseRequest): string {
 // input, and compares the output. Always cleans up its temp files.
 export async function validateTestCase(
   request: ValidateTestCaseRequest,
+  hosted: boolean,
 ): Promise<ValidateTestCaseResponse> {
+  const source = assembleSource(request);
+  if (hosted || process.env.VERCEL === '1' || process.env.COMPILER_EXECUTION === 'sandbox') {
+    const { validateInSandbox } = await import('./sandboxCompiler');
+    return validateInSandbox(source, request.input, request.expectedOutput, request.timeLimitMs);
+  }
+
   const workDir = makeWorkDir(); // fresh folder so concurrent requests never collide
 
   try {
-    const source = assembleSource(request); // build the final source to compile
     const compileResult = compileSource(source, workDir);
 
     if (!compileResult.success) {

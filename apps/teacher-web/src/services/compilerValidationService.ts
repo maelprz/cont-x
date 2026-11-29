@@ -1,6 +1,8 @@
-// Override with VITE_COMPILER_SERVER_URL in .env if it's not on the default port.
+import { supabase } from './supabaseClient';
+
 const COMPILER_SERVER_URL =
-  import.meta.env.VITE_COMPILER_SERVER_URL ?? "http://localhost:4500";
+  import.meta.env.VITE_COMPILER_SERVER_URL?.replace(/\/+$/, "") ||
+  (import.meta.env.DEV ? "http://127.0.0.1:4500" : "/api/compiler");
 
 // What we send for one test case validation.
 export interface ValidateTestCaseRequest {
@@ -25,16 +27,18 @@ export interface ValidateTestCaseResponse {
 export async function validateTestCase(
   request: ValidateTestCaseRequest,
 ): Promise<ValidateTestCaseResponse> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Sign in to validate test cases.");
   const response = await fetch(`${COMPILER_SERVER_URL}/validate-test-case`, {
     method: "POST", // sending data, not just reading
-    headers: { "Content-Type": "application/json" }, // tells the server it's JSON
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(request), // the test case data as JSON text
   });
 
   if (!response.ok) {
     // Something about the request itself was rejected by the server.
     const body = await response.json().catch(() => ({}) as { error?: string });
-    throw new Error(body.error ?? "Could not reach the local compiler server.");
+    throw new Error(body.error ?? "Could not reach the compiler server.");
   }
 
   return response.json(); // the pass/fail result
