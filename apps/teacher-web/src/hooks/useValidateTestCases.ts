@@ -10,8 +10,7 @@ export interface TestCaseValidationResult {
   message?: string; // compile error, runtime error, or a generic failure reason
 }
 
-// Runs every test case for one coding question through the compiler-server,
-// one at a time, and tracks each test case's pass/fail state.
+// Tracks each test case independently while the compiler validates the question.
 export function useValidateTestCases() {
   const [results, setResults] = useState<Record<string, TestCaseValidationResult>>({});
   const [isValidating, setIsValidating] = useState(false);
@@ -21,7 +20,7 @@ export function useValidateTestCases() {
     setResults((prev) => ({ ...prev, [testCaseId]: result }));
   };
 
-  // Validates every test case on the given question, in order.
+  // Validate two hosted cases at a time. Local development uses one GCC process at a time.
   async function validateAll(question: CodingBuilderQuestion): Promise<void> {
     try {
       validateQuestionForSave(question);
@@ -33,8 +32,7 @@ export function useValidateTestCases() {
     }
     setIsValidating(true);
 
-    // Run one at a time so we never spawn multiple compiles together.
-    for (const testCase of question.testCases) {
+    async function validateOne(testCase: CodingBuilderQuestion["testCases"][number]) {
       setOneResult(testCase.id, { status: "running" });
 
       try {
@@ -72,7 +70,14 @@ export function useValidateTestCases() {
       }
     }
 
-    setIsValidating(false);
+    const batchSize = import.meta.env.DEV ? 1 : 2;
+    try {
+      for (let index = 0; index < question.testCases.length; index += batchSize) {
+        await Promise.all(question.testCases.slice(index, index + batchSize).map(validateOne));
+      }
+    } finally {
+      setIsValidating(false);
+    }
   }
 
   // Clears every result, e.g. after the teacher edits the reference solution.
