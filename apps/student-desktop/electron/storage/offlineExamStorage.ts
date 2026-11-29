@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import type { OfflineAttemptKey, OfflineExamDraft, OfflineExamSnapshot, OfflineOperation } from "../../src/types/offlineExam";
 import { openEmbeddedExamStorage } from "./embeddedExamStorage";
 import { examDownload, queueSlot, restoreExam } from "./offlineStorageData";
-import { openSnapshot, protectSnapshot, sealGradingData } from './gradingProtection';
+import { checkGradingProtection, openSnapshot, protectSnapshot, sealGradingData } from './gradingProtection';
 
 const TIMEOUT_MS = 5_000;
 let pool: Pool | undefined;
@@ -68,6 +68,7 @@ function getEmbeddedStorage() {
 }
 
 export async function checkOfflineExamStorage(): Promise<"mysql" | "embedded"> {
+  await checkGradingProtection();
   const db = getPool();
   if (!db) {
     getEmbeddedStorage().check();
