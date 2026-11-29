@@ -1,4 +1,5 @@
 import { Sandbox } from '@vercel/sandbox';
+import { waitUntil } from '@vercel/functions';
 import type { ValidateTestCaseResponse } from './validateTestCase.js';
 
 const directory = '/vercel/sandbox';
@@ -25,6 +26,7 @@ export async function validateInSandbox(
   const started = performance.now();
   const sandbox = await Sandbox.create({
     timeout: 120_000,
+    persistent: false,
     ...(snapshotId
       ? { source: { type: 'snapshot', snapshotId }, networkPolicy: 'deny-all' }
       : { runtime: 'node24' }),
@@ -70,13 +72,21 @@ export async function validateInSandbox(
     };
   } finally {
     const finished = performance.now();
-    await sandbox.stop().catch((error: unknown) => console.error('Compiler sandbox cleanup failed:', error));
-    console.info('Compiler sandbox timings', {
-      snapshot: Boolean(snapshotId),
-      createMs: Math.round(created - started),
-      setupMs: Math.round(setupFinished - created),
-      validationMs: Math.round(finished - setupFinished),
-      cleanupMs: Math.round(performance.now() - finished),
+    const cleanup = sandbox.stop().catch((error: unknown) => {
+      console.error('Compiler sandbox cleanup failed:', error);
+    }).then(() => {
+      console.info('Compiler sandbox timings', {
+        snapshot: Boolean(snapshotId),
+        createMs: Math.round(created - started),
+        setupMs: Math.round(setupFinished - created),
+        validationMs: Math.round(finished - setupFinished),
+        cleanupMs: Math.round(performance.now() - finished),
+      });
     });
+    if (process.env.VERCEL === '1' && process.env.VERCEL_ENV !== 'development') {
+      waitUntil(cleanup);
+    } else {
+      await cleanup;
+    }
   }
 }

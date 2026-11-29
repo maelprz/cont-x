@@ -257,7 +257,7 @@ export function CodingEditorPanel({
                 style={{
                   backgroundColor: "var(--color-base-100)",
                   borderColor:
-                    result?.status === "passed" ? "var(--color-success, #22c55e)" :
+                    result?.status === "passed" ? "var(--color-secondary)" :
                     result?.status === "failed" || result?.status === "error" ? "var(--color-error)" :
                     "var(--color-base-300)",
                 }}
@@ -289,7 +289,7 @@ export function CodingEditorPanel({
                   </div>
                   <div className="flex items-center gap-2 mt-5">
                     {result?.status === "running" && <Loader2 size={16} className="animate-spin" style={{ opacity: 0.6 }} />}
-                    {result?.status === "passed" && <CheckCircle2 size={16} style={{ color: "var(--color-success, #22c55e)" }} />}
+                    {result?.status === "passed" && <CheckCircle2 size={16} style={{ color: "var(--color-secondary)" }} />}
                     {(result?.status === "failed" || result?.status === "error") && <XCircle size={16} style={{ color: "var(--color-error)" }} />}
                     <button onClick={() => removeTestCase(tc.id)} className="p-1.5 rounded-lg cursor-pointer border-none bg-transparent transition-opacity hover:opacity-60" style={{ color: "var(--color-error)" }}>
                       <Trash2 size={15} />
