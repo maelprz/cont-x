@@ -2,7 +2,6 @@ import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { gradeLocalSubmission, runLocalCode, withAttemptLock } from '../localGradingService';
 import { prepareOfflineExam } from '../prepareOfflineExam';
 import { publicExam } from '../storage/offlineStorageData';
-import { checkGradingProtection } from '../storage/gradingProtection';
 import type { SubmittedAnswer } from '../../src/services/examService';
 import type { OfflineAttemptKey, OfflineExamDraft, OfflineExamSnapshot, OfflineOperation } from "../../src/types/offlineExam";
 import { acknowledgeOfflineOperation, checkOfflineExamStorage, deleteOfflineExam, enqueueOfflineOperation, listOfflineOperations, loadOfflineExam, saveOfflineDraft, updateOfflineTiming } from "../storage/offlineExamStorage";
@@ -29,7 +28,6 @@ export function registerOfflineExamHandlers(getWindow: () => BrowserWindow | nul
     checkSender(event);
     try {
       await checkOfflineExamStorage();
-      await checkGradingProtection();
       return true;
     } catch (error) {
       console.error("[offline exam] storage preflight failed", error instanceof Error ? error.name : "");

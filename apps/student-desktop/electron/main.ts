@@ -335,7 +335,7 @@ app.whenReady().then(async () => {
           ? "Local MySQL storage passed its schema check."
           : "Built-in exam storage is ready.";
       } catch {
-        storageStatus = "Local exam storage is unavailable. Check app data permissions or the configured MySQL connection.";
+        storageStatus = "Local exam storage is unavailable. Check Windows protected storage, app data permissions, and any configured MySQL connection.";
       }
 
       dialog.showMessageBoxSync({
@@ -346,7 +346,7 @@ app.whenReady().then(async () => {
           "Keyboard-hook module loaded.\n" +
           "Audio component loaded.\n" +
           "Bundled C compilation and execution passed.\n\n" +
-          storageStatus + (storageReady ? "" : `\nConfiguration: ${mysqlConfigPath}`),
+          storageStatus + (storageReady ? "\nWindows protected storage is ready." : `\nConfiguration: ${mysqlConfigPath}`),
       });
 
       isExiting = true;
