@@ -1,6 +1,5 @@
 // Defines the shape of data the Audit Logs screen needs.
 
-// the type of action an admin can perform on an account
 export type AuditActionType =
   | "create"
   | "update"
@@ -8,19 +7,31 @@ export type AuditActionType =
   | "disable"
   | "enable"
   | "reset_password"
-  | "enroll";
+  | "enroll"
+  | "create_subject"
+  | "create_class"
+  | "exam_code_check"
+  | "verification_code_check"
+  | "attempt_started"
+  | "attempt_finished"
+  | "attempt_timed_out"
+  | "attempt_removed";
 
 // one row in the audit log table
 export interface AuditLogEntry {
   id: string;
-  adminName: string; // name of the admin who performed the action
+  actorName: string;
   actionType: AuditActionType;
-  targetName: string; // name of the user the action was performed on
-  targetRole: string; // role of the target user e.g. "teacher" or "student"
+  targetName: string;
+  targetRole: string;
   details: string; // human-readable description of what changed
   performedAt: string; // ISO timestamp string
 }
 
-export interface AuditLogsScreenProps {
-  logs?: AuditLogEntry[];
+export interface AuditLogPage {
+  rows: AuditLogEntry[];
+  total: number;
+  totalActions: number;
+  accountsCreated: number;
+  accountsDeleted: number;
 }

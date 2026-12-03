@@ -14,49 +14,16 @@ export interface ExamLookupResult {
 export async function lookupExamByCode(
   examCode: string,
 ): Promise<ExamLookupResult | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser(); // get the logged-in student's real id
-
-  if (!user) throw new Error("Not authenticated."); // shouldn't happen, but guard anyway
-
-  const { data: rows, error: examError } = await supabase
-    .from("class_exams")
-    .select(
-      "id, max_attempts, starts_at, ends_at, ended_at, exams!inner(id, title, exam_code)",
-    )
-    .eq("exams.exam_code", examCode) // match on the student-entered code
-    .in("status", ["scheduled", "active"])
-    .is("ended_at", null)
-    .order("starts_at", { ascending: true, nullsFirst: true });
-
-  if (examError) throw new Error(examError.message); // real DB/network errors bubble up
-
-  // RLS controls display visibility; the start RPC controls entry and overtime resume.
-  // Keep delivery ordering and ended-at filtering without a client-clock cutoff.
-  if (!rows || rows.length === 0) return null;
-  const classExam = rows[0];
-  const exam = unwrapOne(classExam.exams as any); // handles Supabase's array-or-object quirk
+  const { data, error } = await supabase.rpc("lookup_exam_by_code", { p_exam_code: examCode });
+  if (error) throw new Error(error.message);
+  const exam = data?.[0];
   if (!exam) return null;
-
-  // count this student's finished attempts (either submitted or timed out) for this class exam
-  const { count, error: countError } = await supabase
-    .from("exam_sessions")
-    .select("id", { count: "exact", head: true }) // only need the count, not the rows
-    .eq("class_exam_id", classExam.id) // attempts are limited per class exam, same as the server
-    .eq("student_id", user.id)
-    .in("status", ["submitted", "timed_out", "removed"]); // these are the statuses that use up an attempt
-
-  if (countError) throw new Error(countError.message); // real DB/network errors bubble up
-
-  const usedAttempts = count ?? 0; // default to zero if the count came back null
-  const attemptsRemaining = Math.max(classExam.max_attempts - usedAttempts, 0); // never show a negative number
 
   return {
     id: exam.id,
-    classExamId: classExam.id,
+    classExamId: exam.class_exam_id,
     title: exam.title,
-    attemptsRemaining,
+    attemptsRemaining: exam.attempts_remaining,
   };
 }
 
