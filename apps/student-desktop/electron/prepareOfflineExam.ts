@@ -4,6 +4,7 @@ import { validateCodingRubric } from '../shared/localGrading';
 import { loadOfflineExam, saveOfflineExam } from './storage/offlineExamStorage';
 import { publicExam } from './storage/offlineStorageData';
 import { withAttemptLock } from './localGradingService';
+import { trackedNativeFetch } from './technicalLogs';
 
 // These are the app's build-time public project settings. Tokens stay in memory.
 export async function prepareOfflineExam(snapshot: OfflineExamSnapshot, accessToken: string): Promise<OfflineExamSnapshot> {
@@ -11,11 +12,11 @@ export async function prepareOfflineExam(snapshot: OfflineExamSnapshot, accessTo
   const apikey = process.env.CONTX_SUPABASE_ANON_KEY;
   if (!url || !apikey || !accessToken) throw new Error('Reconnect and sign in to download the exam.');
   const headers = { apikey, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
-  const userResponse = await fetch(`${url}/auth/v1/user`, { headers, signal: AbortSignal.timeout(15000) });
+  const userResponse = await trackedNativeFetch(`${url}/auth/v1/user`, { headers, signal: AbortSignal.timeout(15000) });
   const user = userResponse.ok ? await userResponse.json() : null;
   if (user?.id !== snapshot.studentId) throw new Error('The signed-in student does not match this attempt.');
   return withAttemptLock(snapshot, async () => {
-    const response = await fetch(`${url}/rest/v1/rpc/download_local_grading_material`, {
+    const response = await trackedNativeFetch(`${url}/rest/v1/rpc/download_local_grading_material`, {
       method: 'POST', headers, body: JSON.stringify({ p_session_id: snapshot.sessionId }), signal: AbortSignal.timeout(30000),
     });
     if (!response.ok) throw new Error('Could not download the grading materials. Reconnect and retry.');

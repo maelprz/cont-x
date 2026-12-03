@@ -967,6 +967,7 @@ export function ExamQuestionScreen({
         {/* Merged Next/Submit button, Submit only appears on the last question */}
         <button
           onClick={isLastQuestion ? () => setShowSubmitConfirm(true) : handleNext}
+          data-technical-action={isLastQuestion ? "submit_exam" : "next_question"}
           disabled={isSubmitting || (!isLastQuestion && nextBlocked)}
           className={isLastQuestion ? submitButtonClass : footerButtonClass}
         >

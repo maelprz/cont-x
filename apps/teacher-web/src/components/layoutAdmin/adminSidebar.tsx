@@ -1,4 +1,4 @@
-import { Users, FileClock, LogOut, BookOpen } from "lucide-react";
+import { Users, FileClock, LogOut, BookOpen, Activity } from "lucide-react";
 import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import type { AdminSidebarProps } from "./adminSidebar.types";
 import { useRouterLogic } from "../../router/routerLogic";
@@ -65,6 +65,14 @@ export function AdminSidebar({ activeItem }: AdminSidebarProps) {
         >
           <FileClock size={16} />
           Admin Logs
+        </button>
+        <button type="button" onClick={() => navigateTo("technicalLogs")}
+          aria-current={activeItem === "technicalLogs" ? "page" : undefined}
+          className={`${navItemBase} ${activeItem === "technicalLogs"
+            ? "bg-[var(--color-primary-content)]/15 text-[var(--color-primary-content)]"
+            : "text-[var(--color-primary-content)]/80 hover:bg-[var(--color-primary-content)]/10"}`}>
+          <Activity size={16} aria-hidden="true" />
+          Technical Logs
         </button>
       </nav>
 

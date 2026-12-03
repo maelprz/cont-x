@@ -1,4 +1,6 @@
 import { createClient } from "@supabase/supabase-js"; // Supabase's JS client library
+import { createBrowserTechnicalLogs } from "../../../../packages/shared/browserTechnicalLogs";
+import { trackedSupabaseFetch } from "../../../../packages/shared/technicalEvents";
 
 // Reads the project URL and anon key from the .env file.
 // VITE_ prefix is required — Vite silently ignores variables without it.
@@ -18,4 +20,8 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // Every service file imports THIS instance — never creates its own.
 // Uses the anon key only — safe to use in the browser since RLS
 // controls what this key is actually allowed to read or write.
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const technicalLogs = createBrowserTechnicalLogs("teacher_web", supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: trackedSupabaseFetch(technicalLogs.capture) },
+});
+supabase.auth.onAuthStateChange((_event, session) => technicalLogs.setSession(session));

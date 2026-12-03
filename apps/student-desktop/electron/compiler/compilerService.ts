@@ -4,6 +4,7 @@ import { cpSync, existsSync, readdirSync, writeFileSync, mkdtempSync, rmSync } f
 import { join, dirname, delimiter } from 'path';
 import { tmpdir } from 'os';
 import { getRuntimePaths } from '../setup/runtimePaths';
+import { recordNativeEvent } from '../technicalLogs';
 
 export interface CompileResult {
   success: boolean;
@@ -67,6 +68,7 @@ function compilerEnvironment() {
 
 // Compile in a unique temporary directory without copying MinGW.
 export function compileSource(sourceCode: string): CompileResult {
+  const started = Date.now();
   const workDir = mkdtempSync(join(tmpdir(), 'contx-submission-'));
   const sourcePath = join(workDir, 'submission.c');
   const binaryPath = join(workDir, 'submission.exe');
@@ -107,6 +109,9 @@ export function compileSource(sourceCode: string): CompileResult {
       }
 
       cleanupDir(workDir);
+      recordNativeEvent({ kind: 'compiler', operation: 'compile_source', outcome: 'failure',
+        detail_code: (proc.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? 'compile_timeout' : 'compile_error',
+        duration_ms: Date.now() - started });
       return {
         success: false,
         stderr: diagnostics || 'Compilation failed.',
@@ -114,6 +119,7 @@ export function compileSource(sourceCode: string): CompileResult {
     }
 
     // The caller cleans this directory after running its test cases.
+    recordNativeEvent({ kind: 'compiler', operation: 'compile_source', outcome: 'success', duration_ms: Date.now() - started });
     return {
       success: true,
       binaryPath,
@@ -121,6 +127,7 @@ export function compileSource(sourceCode: string): CompileResult {
     };
   } catch (error) {
     cleanupDir(workDir);
+    recordNativeEvent({ kind: 'compiler', operation: 'compile_source', outcome: 'failure', detail_code: 'compiler_unavailable', duration_ms: Date.now() - started });
     throw error;
   }
 }
@@ -131,6 +138,7 @@ export function runBinary(
   stdinInput: string,
   timeoutMs: number,
 ): Promise<RunResult> {
+  const started = Date.now();
   return new Promise((resolve) => {
     const { env } = compilerEnvironment();
 
@@ -165,6 +173,9 @@ export function runBinary(
 
       finished = true;
       clearTimeout(timer);
+      const detail = timedOut ? 'runtime_timeout' : outputLimited ? 'output_limit' : exitCode === 0 ? 'completed' : 'runtime_error';
+      recordNativeEvent({ kind: 'compiler', operation: 'run_program', outcome: detail === 'completed' ? 'success' : 'failure',
+        detail_code: detail, duration_ms: Date.now() - started });
 
       resolve({
         stdout,

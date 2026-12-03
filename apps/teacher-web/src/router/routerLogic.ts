@@ -15,6 +15,7 @@ const RESTORABLE_SCREENS: ScreenName[] = [
   "userManagement",
   "subjectsClasses",
   "auditLogs",
+  "technicalLogs",
 ];
 
 interface AppRouterState {

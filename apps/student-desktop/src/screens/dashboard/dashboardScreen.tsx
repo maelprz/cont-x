@@ -95,6 +95,7 @@ export function DashboardScreen(_props: DashboardScreenProps) {
             </div>
             <button
               type="submit"
+              data-technical-action="verify_exam_code"
               disabled={isVerifying}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#465a3b] bg-[#465a3b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#394a30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#465a3b] disabled:cursor-wait disabled:opacity-60"
             >

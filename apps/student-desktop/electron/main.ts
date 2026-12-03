@@ -13,6 +13,8 @@ import path from "node:path";
 
 import { getRuntimePaths } from "./setup/runtimePaths";
 import { verifyDependencies } from "./setup/verifyDependencies";
+import { recordNativeEvent, registerTechnicalLogging } from "./technicalLogs";
+import { safeTechnicalCode } from "../../../packages/shared/technicalEvents";
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,8 +45,10 @@ try {
     getRuntimePaths(app.isPackaged, process.resourcesPath, process.env.APP_ROOT).keyboardHook,
   );
   console.log("[lockdown] keyboard hook loaded successfully");
+  recordNativeEvent({ kind: "lockdown", operation: "native_hook_load", outcome: "success" });
 } catch (err) {
   console.error("[lockdown] keyboard hook failed to load:", err);
+  recordNativeEvent({ kind: "lockdown", operation: "native_hook_load", outcome: "failure", detail_code: "native_hook_unavailable" });
 }
 
 let win: BrowserWindow | null = null;
@@ -53,6 +57,7 @@ let startupVerified = false;
 let stopProcessMonitor: (() => void) | undefined;
 let preflightScan: AbortController | undefined;
 let detectedApps: string[] = [];
+registerTechnicalLogging((event) => !!win && event.senderFrame === win.webContents.mainFrame);
 
 function stopExamProcessMonitoring() {
   stopProcessMonitor?.();
@@ -76,6 +81,7 @@ ipcMain.on("set-exam-process-monitoring", (event, enabled: unknown) => {
     endExamAppCheck();
     stopProcessMonitor = startExamProcessMonitor(
       ({ appName, executableName }) => {
+        recordNativeEvent({ kind: "lockdown", operation: "blocked_process_detected" });
         win?.webContents.send("violation-detected", {
           violationType: "disallowed_process",
           occurredAt: new Date().toISOString(),
@@ -101,8 +107,10 @@ function cleanupStaleLockdownState() {
     keyboardHook?.setTaskbarVisible(true); // restore taskbar if it was hidden by a crash
     unmuteSystemAudio(); // restore audio in case last run crashed while muted
     console.log("[lockdown] cleared any leftover state from last run");
+    recordNativeEvent({ kind: "lockdown", operation: "stale_state_cleanup", outcome: "success" });
   } catch (err) {
     console.error("[lockdown] cleanup failed:", err);
+    recordNativeEvent({ kind: "lockdown", operation: "stale_state_cleanup", outcome: "failure" });
   }
 }
 
@@ -110,6 +118,8 @@ function cleanupStaleLockdownState() {
 function registerLockdown() {
   try {
     keyboardHook?.startHook((violationType: string) => {
+      const known = ["alt_tab", "windows", "screenshot", "copy_paste", "disallowed_process"];
+      recordNativeEvent({ kind: "lockdown", operation: "input_blocked", detail_code: known.includes(violationType) ? violationType : "restricted_input" });
       win?.webContents.send("violation-detected", {
         violationType, // which combo was blocked, e.g. 'alt_tab'
         occurredAt: new Date().toISOString(), // when main process saw it
@@ -122,8 +132,11 @@ function registerLockdown() {
     keyboardHook?.setTaskbarVisible(false); // hide taskbar so student can't close app from it
     muteSystemAudio(); // mute system audio the moment lockdown begins
     console.log("[lockdown] hook registered, taskbar hidden");
+    recordNativeEvent({ kind: "lockdown", operation: "enable_lockdown", outcome: keyboardHook ? "success" : "failure",
+      ...(keyboardHook ? {} : { detail_code: "native_hook_unavailable" }) });
   } catch (err) {
     console.error("[lockdown] failed to register hook:", err);
+    recordNativeEvent({ kind: "lockdown", operation: "enable_lockdown", outcome: "failure" });
     throw err;
   }
 }
@@ -139,8 +152,10 @@ function unregisterLockdown() {
     keyboardHook?.setTaskbarVisible(true); // always restore taskbar before exit
     unmuteSystemAudio(); // restore audio when exam ends or app exits normally
     console.log("[lockdown] hook unregistered, taskbar restored");
+    recordNativeEvent({ kind: "lockdown", operation: "disable_lockdown", outcome: "success" });
   } catch (err) {
     console.error("[lockdown] failed to unregister hook:", err);
+    recordNativeEvent({ kind: "lockdown", operation: "disable_lockdown", outcome: "failure" });
   }
 }
 
@@ -225,6 +240,7 @@ function createWindow() {
       // student tried to close via taskbar, Alt+F4, or anything else — block it
       event.preventDefault();
       console.log("[lockdown] close attempt blocked");
+      recordNativeEvent({ kind: "lockdown", operation: "window_close_blocked" });
     }
     // if isExiting is true, we let the close proceed naturally
   });
@@ -245,6 +261,7 @@ function createWindow() {
     },
   );
   win.webContents.on("render-process-gone", stopExamProcessMonitoring);
+  win.webContents.on("render-process-gone", (_event, details) => recordNativeEvent({ kind: "crash", operation: "renderer_process", outcome: "failure", detail_code: safeTechnicalCode(details.reason) }));
   win.webContents.on("render-process-gone", endExamAppCheck);
   win.on("closed", stopExamProcessMonitoring);
   win.on("closed", endExamAppCheck);
@@ -363,6 +380,7 @@ app.whenReady().then(async () => {
     registerLockdown(); //comment this out for testing without restrictions
   } catch (error) {
     isExiting = true;
+    recordNativeEvent({ kind: "crash", operation: "startup_failed", outcome: "failure" });
 
     if (startupVerified) {
       unregisterLockdown();

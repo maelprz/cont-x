@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareLocalSync, syncOfflineAttempt, type OfflineSyncOutcome } from "../services/offlineSyncService";
 import type { LocalSubmission } from "../types/localGrading";
 import type { OfflineEnqueue, OfflineExamSnapshot, OfflineOperation } from "../types/offlineExam";
+import { technicalLogs } from "../services/supabaseClient";
 
 export function useOfflineSync(
   exam: OfflineExamSnapshot | null,
@@ -52,6 +53,7 @@ export function useOfflineSync(
     try {
       await flush();
     } catch (cause) {
+      technicalLogs.record({ kind: "sync", operation: "save_offline_activity", outcome: "failure", detail_code: "local_write_failed" });
       setError("Could not save exam activity to local storage. Retrying.");
       throw cause;
     }
@@ -60,17 +62,25 @@ export function useOfflineSync(
   const retry = useCallback(async () => {
     if (!exam || syncing.current) return;
     syncing.current = true;
+    let phase = "flush_local_activity";
+    const started = Date.now();
     try {
       await flush();
       setError(null);
       if (!navigator.onLine && (!pending.current || receipt.current)) return;
+      phase = "prepare_offline_sync";
       const local = await prepareLocalSync(exam, pending.current, receipt.current);
       receipt.current = local.receipt;
       setSubmission(local.receipt);
       if (!navigator.onLine) { setShowLocalResult(true); return; }
       const operations = local.operations;
       if (!operations.length) return;
+      phase = "upload_offline_activity";
+      technicalLogs.record({ kind: "sync", operation: phase, detail_code: "started" });
       const outcome = await syncOfflineAttempt(exam, operations, receipt.current);
+      const connected = navigator.onLine;
+      technicalLogs.record({ kind: "sync", operation: phase, outcome: connected || outcome ? "success" : "observed",
+        detail_code: outcome ?? (connected ? "queue_flushed" : "connection_interrupted"), duration_ms: Date.now() - started });
       if (outcome === "extended") {
         pending.current = undefined;
         receipt.current = null;
@@ -79,6 +89,7 @@ export function useOfflineSync(
       }
       if (outcome) callbacks.current.onOutcome(outcome);
     } catch {
+      technicalLogs.record({ kind: "sync", operation: phase, outcome: "failure", detail_code: "retry_pending", duration_ms: Date.now() - started });
       if (pending.current) setShowLocalResult(true);
       setError(pending.current && !receipt.current
         ? "Local grading could not finish. Your submission is saved and grading will retry."

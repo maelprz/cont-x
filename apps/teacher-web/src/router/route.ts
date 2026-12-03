@@ -3,6 +3,7 @@ export type ScreenName =
   | "login"
   | "userManagement"
   | "auditLogs"
+  | "technicalLogs"
   | "dashboard"
   | "myClasses"
   | "examLibrary"

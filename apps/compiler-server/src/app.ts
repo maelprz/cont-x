@@ -2,12 +2,31 @@ import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
 import { validateTestCase, type ValidateTestCaseRequest } from './validateTestCase.js';
+import { recordCompilerEvents } from './technicalLogs.js';
 
 export const compilerApp = express();
 
 const allowedOrigins = (process.env.COMPILER_ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173')
   .split(',').map((origin) => origin.trim());
 compilerApp.use(cors({ origin: allowedOrigins }));
+
+compilerApp.use((req, res, next) => {
+  const started = Date.now();
+  const pathname = req.path.toLowerCase();
+  const operation = pathname === '/health' ? 'health_check'
+    : pathname === '/validate-test-case' || pathname === '/api/compiler/validate-test-case' ? 'validate_test_case' : 'compiler_endpoint';
+  res.once('finish', () => {
+    const duration = Date.now() - started;
+    recordCompilerEvents([
+      { kind: 'request', operation, outcome: res.statusCode < 400 ? 'success' : 'failure', status: res.statusCode, duration_ms: duration },
+      ...(res.locals.compilerOutcome ? [{ ...res.locals.compilerOutcome, duration_ms: duration }] : []),
+    ], res.locals.technicalActorToken);
+  });
+  res.once('close', () => {
+    if (!res.writableFinished) recordCompilerEvents([{ kind: 'request', operation, outcome: 'failure', duration_ms: Date.now() - started }], res.locals.technicalActorToken);
+  });
+  next();
+});
 
 compilerApp.get('/health', (_req, res) => res.json({ ok: true }));
 
@@ -43,6 +62,7 @@ const authorizeTeacher: express.RequestHandler = async (req, res, next) => {
       res.status(403).json({ error: 'An active teacher or administrator account is required.' });
       return;
     }
+    res.locals.technicalActorToken = token;
     next();
   } catch {
     res.status(503).json({ error: 'Compiler could not verify your access. Try again shortly.' });
@@ -74,9 +94,12 @@ compilerApp.post(['/validate-test-case', '/api/compiler/validate-test-case'], au
 
   try {
     const result = await validateTestCase(body as ValidateTestCaseRequest, req.path.toLowerCase().startsWith('/api/'));
+    res.locals.compilerOutcome = { kind: 'compiler', operation: 'validate_test_case', outcome: result.passed ? 'success' : 'failure',
+      detail_code: result.passed ? undefined : result.compileError ? 'compile_error' : result.timedOut ? 'timeout' : result.runtimeError ? 'runtime_error' : 'output_mismatch' };
     res.json(result); // send back pass/fail and details
   } catch (err) {
-    console.error('Compiler validation failed:', err instanceof Error ? err.message : 'Unknown error');
+    console.error('Compiler validation failed:', err instanceof Error ? err.name : 'Unknown error');
+    res.locals.compilerOutcome = { kind: 'compiler', operation: 'validate_test_case', outcome: 'failure', detail_code: 'unexpected_error' };
     // Something unexpected broke, not a normal compile/run failure.
     res.status(500).json({ error: 'Validation failed unexpectedly.' });
   }

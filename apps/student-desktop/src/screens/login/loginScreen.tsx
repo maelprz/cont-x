@@ -207,6 +207,7 @@ export function LoginScreen() {
           <button
             type="button"
             onClick={handleLogin}
+            data-technical-action="sign_in"
             disabled={isSubmitting} // prevents double-submit
             className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-7 rounded-lg border-none text-[14px] font-bold cursor-pointer box-border disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--bg-sidebar)] text-[var(--text-inverted)] font-[var(--font-body)] shadow-[var(--shadow)]"
           >

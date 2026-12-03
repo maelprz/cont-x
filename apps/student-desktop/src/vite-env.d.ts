@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 interface Window {
   ipcRenderer: {
+    listTechnicalEvents: () => Promise<import("../../../packages/shared/technicalEvents").TechnicalEvent[]>;
+    acknowledgeTechnicalEvents: (ids: string[]) => Promise<void>;
     runLocalCode: (key: import('./types/offlineExam').OfflineAttemptKey, questionId: string, code: string, visibleOnly: boolean, operationId?: string) => Promise<import('./services/codeExecutionService').RunOutcome>;
     gradeLocalSubmission: (key: import('./types/offlineExam').OfflineAttemptKey, status: 'submitted' | 'timed_out', answers: import('./services/examService').SubmittedAnswer[], requestedAt?: string) => Promise<import('./types/localGrading').LocalSubmission>;
     invoke: (...args: any[]) => any;
