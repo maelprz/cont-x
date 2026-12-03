@@ -1,0 +1,64 @@
+!ifndef BUILD_UNINSTALLER
+  !include "WinMessages.nsh"
+  !include "LogicLib.nsh"
+  !include "Win\COM.nsh"
+  !include "Win\Propkey.nsh"
+  !define MUI_CUSTOMFUNCTION_GUIINIT SetSetupWindowIcon
+
+  ; Scope the taskbar identity and its white icon to the setup window.
+  !macro ContxSetTaskbarProperty ID VALUE
+    System::Call 'shlwapi::SHStrDupW(w "${VALUE}", *p.r4) i.r0'
+    ${If} $0 = 0
+      System::Call '*${SYSSTRUCT_PROPERTYKEY}("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}", ${ID}) p.r2'
+      System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_LPWSTR},,r4) p.r3'
+      ${IPropertyStore::SetValue} $1 '($2,$3)'
+      System::Call 'ole32::PropVariantClear(p r3)'
+      System::Free $3
+      System::Free $2
+    ${EndIf}
+  !macroend
+
+  Function SetSetupWindowIcon
+    Push $0
+    Push $1
+    Push $2
+    Push $3
+    Push $4
+
+    ; Keep the embedded navy Explorer icon and set the open window's icons separately.
+    InitPluginsDir
+    File /oname=$PLUGINSDIR\contx-setup-window.ico "${BUILD_RESOURCES_DIR}\contx.ico"
+    File /oname=$PLUGINSDIR\contx-setup-caption.ico "${BUILD_RESOURCES_DIR}\contx-navy-setup.ico"
+
+    ; IMAGE_ICON, LR_LOADFROMFILE | LR_DEFAULTSIZE
+    System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\contx-setup-window.ico", i 1, i 0, i 0, i 0x50) p.r0'
+    StrCmp $0 0 +2
+    SendMessage $HWNDPARENT ${WM_SETICON} 1 $0
+
+    ; SM_CXSMICON and SM_CYSMICON select the Windows small icon dimensions.
+    System::Call 'user32::GetSystemMetrics(i 49) i.r1'
+    System::Call 'user32::GetSystemMetrics(i 50) i.r2'
+    System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\contx-setup-caption.ico", i 1, i r1, i r2, i 0x10) p.r0'
+    StrCmp $0 0 +2
+    SendMessage $HWNDPARENT ${WM_SETICON} 0 $0
+
+    System::Call 'shell32::SHGetPropertyStoreForWindow(p $HWNDPARENT, g "${IID_IPropertyStore}", *p.r1) i.r0'
+    ${If} $0 = 0
+      !insertmacro ContxSetTaskbarProperty 2 '$\"$EXEPATH$\"'
+      !insertmacro ContxSetTaskbarProperty 3 "$PLUGINSDIR\contx-setup-window.ico,0"
+      !insertmacro ContxSetTaskbarProperty 4 "Contx Desktop Setup"
+      !insertmacro ContxSetTaskbarProperty 5 "org.contx.student.setup"
+      ${IUnknown::Release} $1 ""
+    ${EndIf}
+
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
+  FunctionEnd
+!else
+  !undef MUI_HEADERIMAGE
+  !undef MUI_HEADERIMAGE_RIGHT
+  !undef MUI_HEADERIMAGE_BITMAP
+!endif

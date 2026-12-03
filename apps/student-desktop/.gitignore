@@ -29,3 +29,10 @@ electron/native/keyboard-hook/build/
 electron/native/mingw/
 /release/
 /dist-electron/
+
+# Keep the source files required to build the Windows installer.
+/build/*
+!/build/contx.ico
+!/build/contx-navy-setup.ico
+!/build/contx-navy-setup-header.bmp
+!/build/installer.nsh

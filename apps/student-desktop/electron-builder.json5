@@ -39,8 +39,11 @@
     "requestedExecutionLevel": "asInvoker"
   },
   "nsis": {
-    "installerIcon": "build/contx.ico",
+    "include": "build/installer.nsh",
+    "installerIcon": "build/contx-navy-setup.ico",
     "uninstallerIcon": "build/contx.ico",
+    "installerHeader": "build/contx-navy-setup-header.bmp",
+    "artifactName": "Contx-Desktop-${version}-Setup-Windows-x64.${ext}",
     "oneClick": false,
     "perMachine": false,
     "allowElevation": false,
