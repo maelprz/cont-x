@@ -8,7 +8,7 @@ import { checkOfflineExamStorage, closeOfflineExamStorage, configureOfflineExamS
 import { startExamProcessMonitor } from "./native/examProcessMonitor";
 import { checkExamApps } from "./native/disallowedProcesses";
 import { autoCloseDisallowedApps } from "../shared/examAppPolicy";
-import { muteSystemAudio, unmuteSystemAudio } from "./native/audioControl"; // audio mute/unmute, sits next to keyboard-hook folder
+import { muteSystemAudio, unmuteSystemAudio } from "./native/audioControl"; 
 import path from "node:path";
 
 import { getRuntimePaths } from "./setup/runtimePaths";
@@ -191,7 +191,7 @@ function createWindow() {
   win = new BrowserWindow({
     title: "Cont/x",
     backgroundColor: "#051424",
-    icon: path.join(process.env.VITE_PUBLIC, "electron-vite.svg"),
+    icon: path.join(process.env.VITE_PUBLIC, "contx-white-logo.png"),
     kiosk: true, // covers the taskbar area at the OS level as a secondary layer
     frame: false, // removes the title bar and window controls
     webPreferences: {
@@ -360,7 +360,7 @@ app.whenReady().then(async () => {
     registerCompilerHandlers(() => win);
     registerOfflineExamHandlers(() => win);
     createWindow();
-    registerLockdown();
+    registerLockdown(); //comment this out for testing without restrictions
   } catch (error) {
     isExiting = true;
 

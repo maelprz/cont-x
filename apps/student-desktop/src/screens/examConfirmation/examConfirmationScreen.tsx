@@ -126,6 +126,7 @@ export function ExamConfirmationScreen({
       <AppHeader
         studentName={displayStudentName}
         studentId={displayStudentId}
+        showSessionBadge={false}
       />
       <SessionVerificationModal
         isOpen={isVerificationOpen}
@@ -232,30 +233,10 @@ export function ExamConfirmationScreen({
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="h-11 flex-shrink-0 flex items-center px-12 border-t border-[var(--border-primary)] backdrop-blur-sm bg-[var(--bg-footer)]">
-        <div className="flex justify-between items-center w-full max-w-[1280px] mx-auto">
-          <div className="flex items-center gap-1.5">
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#bec6e0"
-              strokeWidth="1.5"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
-              />
-            </svg>
-            <span className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--text-fine-print)]">
-              SYNC: 12ms LATENCY
-            </span>
-          </div>
+      <footer className="h-11 flex-shrink-0 flex items-center px-12 border-t border-[#424754] bg-[var(--bg-sidebar)]">
+        <div className="flex justify-end items-center w-full max-w-[1280px] mx-auto">
           <span className="font-mono text-[10px] text-[var(--text-fine-print)]">
-            SYSTEM VER: 4.2.0-ACADEMIC
+            &copy; {new Date().getFullYear()} Cont/x. All rights reserved.
           </span>
         </div>
       </footer>

@@ -3,13 +3,13 @@ import {
   Library,
   Vault,
   LogOut,
-  Shield,
   FileText,
   Users,
   FileClock,
   BookOpen,
   GraduationCap,
 } from "lucide-react";
+import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useLogout } from "../../hooks/useLogout";
 import type { TeacherSidebarProps } from "./teacherSidebar.types";
@@ -54,16 +54,20 @@ export function TeacherSidebar({ activeItem }: TeacherSidebarProps) {
 
   return (
     <aside className="flex w-12 shrink-0 flex-col bg-[var(--color-primary)] lg:w-64">
-      <div className="px-3 py-5 lg:px-6 lg:py-6">
-        <div className="flex items-center gap-2">
-          <Shield size={20} className="text-[var(--color-primary-content)]" />
-          <span className="text-lg font-bold text-[var(--color-primary-content)] max-lg:sr-only">
-            Cont/x
-          </span>
-        </div>
-        <p className="mt-1 hidden text-[10px] tracking-wide text-[var(--color-primary-content)]/70 uppercase lg:block">
-          Secure Ecosystem
-        </p>
+      <div className="flex justify-center px-3 py-5 lg:justify-start lg:px-5 lg:py-6">
+        <img
+          src={`${import.meta.env.BASE_URL}contx-white-logo.png`}
+          alt="Cont/x"
+          width={24}
+          height={24}
+          className="lg:hidden"
+        />
+        <img
+          src={contxWhiteWordmark}
+          alt="Cont/x"
+          width={89}
+          className="-ml-[3px] hidden h-auto lg:block"
+        />
       </div>
 
       {/* nav items */}

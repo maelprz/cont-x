@@ -28,6 +28,7 @@
     "**/*.dll"
   ],
   "win": {
+    "icon": "build/contx.ico",
     "target": [
       {
         "target": "nsis",
@@ -38,6 +39,8 @@
     "requestedExecutionLevel": "asInvoker"
   },
   "nsis": {
+    "installerIcon": "build/contx.ico",
+    "uninstallerIcon": "build/contx.ico",
     "oneClick": false,
     "perMachine": false,
     "allowElevation": false,

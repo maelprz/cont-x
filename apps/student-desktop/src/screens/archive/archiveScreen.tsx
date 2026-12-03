@@ -60,7 +60,7 @@ export function ArchiveScreen(_props: ArchiveScreenProps) {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-y-auto bg-[var(--bg-app)]">
+    <div className="flex flex-col h-screen overflow-x-hidden overflow-y-auto bg-[var(--bg-app)]">
       <AppHeader title="Archive" />
 
       <div className="flex flex-wrap items-start justify-between gap-4 px-4 sm:px-8 pt-8">
@@ -217,7 +217,7 @@ export function ArchiveScreen(_props: ArchiveScreenProps) {
                                 e.stopPropagation();
                                 handleViewResult(entry.id);
                               }}
-                              className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-transparent text-[var(--text-primary)] text-xs font-normal cursor-pointer hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] transition-colors duration-150"
+                              className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-transparent text-[var(--text-primary)] text-sm font-medium cursor-pointer hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] transition-colors duration-150"
                             >
                               View Results
                             </button>

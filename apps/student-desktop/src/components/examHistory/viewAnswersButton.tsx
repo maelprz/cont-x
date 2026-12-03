@@ -13,7 +13,7 @@ export function ViewAnswersButton({ sessionId }: { sessionId: string }) {
         setSessionId(sessionId);
         navigateTo("examReview");
       }}
-      className="px-3 py-1.5 rounded-lg border border-[var(--bg-sidebar)] bg-[var(--bg-sidebar)] text-[var(--text-inverted)] text-xs cursor-pointer hover:opacity-85"
+      className="px-3 py-1.5 rounded-lg border border-[var(--bg-sidebar)] bg-[var(--bg-sidebar)] text-[var(--text-inverted)] text-sm font-medium cursor-pointer hover:opacity-85"
     >
       View Answers
     </button>

@@ -168,7 +168,7 @@ export function ExamResultScreen({
   return (
     // flex flex-col: stacks header, summary heading, and cards vertically
     <div className="flex flex-col h-screen overflow-y-auto bg-[var(--bg-app)] text-[var(--text-primary)]">
-      <AppHeader />
+      <AppHeader showSessionBadge={false} />
 
       {/* "Exam Summary" hero with pass/fail badge */}
       <div className="flex items-start justify-between gap-4 px-8 pt-8">
