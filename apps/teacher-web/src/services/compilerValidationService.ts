@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase, technicalLogs } from './supabaseClient';
 
 const COMPILER_SERVER_URL =
   import.meta.env.VITE_COMPILER_SERVER_URL?.replace(/\/+$/, "") ||
@@ -29,11 +29,16 @@ export async function validateTestCase(
 ): Promise<ValidateTestCaseResponse> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Sign in to validate test cases.");
+  const started = Date.now();
   const response = await fetch(`${COMPILER_SERVER_URL}/validate-test-case`, {
     method: "POST", // sending data, not just reading
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(request), // the test case data as JSON text
+  }).catch((error: unknown) => {
+    technicalLogs.record({ kind: "request", operation: "compiler_validation", outcome: "failure", detail_code: "network_error", duration_ms: Date.now() - started });
+    throw error;
   });
+  technicalLogs.record({ kind: "request", operation: "compiler_validation", outcome: response.ok ? "success" : "failure", status: response.status, duration_ms: Date.now() - started });
 
   if (!response.ok) {
     // Something about the request itself was rejected by the server.

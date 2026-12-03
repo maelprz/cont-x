@@ -8,6 +8,7 @@ import { canUseAdminScreens, isTopAdmin } from "./permissions";
 import { LoginScreen } from "../screens/login/loginScreen";
 import { UserManagementScreen } from "../screens/userManagement/userManagementScreen";
 import { AuditLogsScreen } from "../screens/auditLogs/auditLogsScreen";
+import { TechnicalLogsScreen } from "../screens/technicalLogs/technicalLogsScreen";
 import { DashboardScreen } from "../screens/dashboard/dashboardScreen";
 import { MyClassesScreen } from "../screens/myClasses/myClassesScreen";
 import { ExamLibraryScreen } from "../screens/examLibrary/examLibraryScreen";
@@ -30,6 +31,7 @@ const screenComponents: Record<ScreenName, ComponentType<any>> = {
   login: LoginScreen,
   userManagement: UserManagementScreen,
   auditLogs: AuditLogsScreen,
+  technicalLogs: TechnicalLogsScreen,
   dashboard: DashboardScreen,
   myClasses: MyClassesScreen,
   examLibrary: ExamLibraryScreen,
@@ -101,6 +103,9 @@ export function AppRouter() {
     if (adminScreens.includes(currentScreen) && !canUseAdminScreens(user)) { // an admin screen without permission
       navigateTo("dashboard"); // send them back to the teacher dashboard
     }
+    if (currentScreen === "technicalLogs" && !isTopAdmin(user)) {
+      navigateTo("dashboard");
+    }
     if (currentScreen === "myClasses" && user.role !== "teacher") {
       navigateTo("userManagement");
     }
@@ -139,7 +144,7 @@ export function AppRouter() {
 
   return (
     <>
-      {!isBuilderVisible && <ScreenComponent />}
+      {!isBuilderVisible && (currentScreen !== "technicalLogs" || isTopAdmin(user)) && <ScreenComponent />}
       {user && (isBuilderVisible || activeSave) && (
         <div hidden={!isBuilderVisible}>
           <ExamBuilderScreen visible={isBuilderVisible} />

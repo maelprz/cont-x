@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient"; 
+import { supabase, technicalLogs } from "./supabaseClient";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 
 export interface AuthUser { 
@@ -34,6 +34,7 @@ export async function login(
   const { data: loginEmail, error: lookupError } = await supabase // call the database function instead of reading the table
     .rpc("get_login_email", { p_id_number: idNumber }); // pass the ID number the user typed
   if (lookupError || !loginEmail) { // no match, or the call failed
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: lookupError ? "lookup_error" : "account_not_found" });
     throw new Error("Invalid ID number or password."); // same vague message as before, so nothing leaks
   }
 
@@ -45,6 +46,7 @@ export async function login(
     });
 
   if (authError) {
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: "authentication_rejected" });
     throw new Error("Invalid ID number or password."); // same vague message
   }
 
@@ -56,6 +58,7 @@ export async function login(
     .single();
 
   if (userError || !userData) {
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: "profile_unavailable" });
     throw new Error(
       "Account authenticated but no user profile found. Contact your administrator.",
     );
@@ -63,12 +66,14 @@ export async function login(
 
   // Step 4 — block students from logging in via the web portal.
   if (userData.role === "student") {
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: "role_rejected" });
     await supabase.auth.signOut();
     throw new Error(
       "This portal is for teacher and administrator accounts only. Students should use the desktop application.",
     );
   }
 
+  technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "success" });
   return {
     id: userData.id,
     firstName: userData.first_name,

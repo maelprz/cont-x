@@ -6,6 +6,7 @@ import type { ChangeEvent } from "react";
 export function AdminHeader({
   onSearchChange,
   searchValue = "",
+  searchPlaceholder = "Search accounts, roles, IDs...",
 }: AdminHeaderProps) {
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
@@ -18,7 +19,8 @@ export function AdminHeader({
         <Search size={15} className="opacity-50" />
         <input
           type="text"
-          placeholder="Search accounts, roles, IDs..."
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
           className="flex-1 text-sm outline-none bg-transparent"
           value={searchValue}
           onChange={handleSearchChange}

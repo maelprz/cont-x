@@ -206,6 +206,7 @@ export function ExamConfirmationScreen({
               {/* Primary CTA */}
               <button
                 onClick={handleStart}
+                data-technical-action="enter_exam"
                 className="inline-flex items-center gap-2.5 px-7 py-3 rounded-lg border border-[var(--border-subtle)] text-[14px] font-bold cursor-pointer transition-transform duration-150 hover:scale-[1.02] bg-[image:var(--button-gradient)] text-[var(--button-gradient-text)] font-[var(--font-body)] shadow-[var(--shadow)]"
               >
                 <svg

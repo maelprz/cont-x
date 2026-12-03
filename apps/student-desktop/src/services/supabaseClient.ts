@@ -1,4 +1,6 @@
 import { createClient } from "@supabase/supabase-js"; // Supabase's JS client library
+import { createBrowserTechnicalLogs } from "../../../../packages/shared/browserTechnicalLogs";
+import { trackedSupabaseFetch } from "../../../../packages/shared/technicalEvents";
 
 // Reads from apps/student-desktop/.env — same project URL as teacher-web,
 // since both apps share the same Supabase database.
@@ -17,9 +19,12 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // never creates its own instance.
 // Keep the SDK's project-scoped storage key so offline startup can identify the cached owner.
 const authStorageKey = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+export const technicalLogs = createBrowserTechnicalLogs("student_desktop", supabaseUrl, supabaseAnonKey, true);
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { storageKey: authStorageKey },
+  global: { fetch: trackedSupabaseFetch(technicalLogs.capture) },
 });
+supabase.auth.onAuthStateChange((_event, session) => technicalLogs.setSession(session));
 
 export function getCachedSessionOwner(): string | null {
   try {

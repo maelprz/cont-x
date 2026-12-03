@@ -220,6 +220,7 @@ export function LoginScreen() {
           <button
             type="button"
             onClick={handleLogin}
+            data-technical-action="sign_in"
             disabled={isSubmitting}
             className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-7 rounded-lg border-none text-[14px] font-bold cursor-pointer box-border bg-[var(--color-primary)] text-[var(--color-base-100)] disabled:opacity-50 disabled:cursor-not-allowed"
           >

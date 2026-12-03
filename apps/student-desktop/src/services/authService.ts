@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { supabase, technicalLogs } from "./supabaseClient";
 import { FunctionsHttpError } from "@supabase/supabase-js"; // lets us read the real error message from an edge function
 import { forgetOfflineAttempt } from "./offlineExamService";
 
@@ -29,6 +29,7 @@ export async function login(
   const { data: loginEmail, error: lookupError } = await supabase // ask the database function for the email
     .rpc("get_login_email", { p_id_number: idNumber }); // pass the ID number the student typed
   if (lookupError || !loginEmail) { // no match, or the call failed
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: lookupError ? "lookup_error" : "account_not_found" });
     throw new Error("Invalid student ID or password."); // one vague message for every failure
   }
 
@@ -40,6 +41,7 @@ export async function login(
     });
 
   if (authError) {
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: "authentication_rejected" });
     throw new Error("Invalid student ID or password."); // same vague message
   }
 
@@ -51,6 +53,7 @@ export async function login(
     .single();
 
   if (userError || !userData) {
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: "profile_unavailable" });
     throw new Error(
       "Account authenticated but no student profile found. Contact your administrator.",
     );
@@ -60,6 +63,7 @@ export async function login(
   // Redundant with the Step 1 filter but worth double-checking
   // in case data integrity is ever off.
   if (userData.role !== "student") {
+    technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "failure", detail_code: "role_rejected" });
     await supabase.auth.signOut(); // clear the session immediately
     throw new Error(
       "This application is for students only. " +
@@ -67,6 +71,7 @@ export async function login(
     );
   }
 
+  technicalLogs.record({ kind: "auth", operation: "sign_in", outcome: "success" });
   return {
     id: userData.id,
     firstName: userData.first_name,
