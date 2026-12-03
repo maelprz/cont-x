@@ -1,4 +1,5 @@
-import { Shield, Users, FileClock, LogOut, BookOpen } from "lucide-react";
+import { Users, FileClock, LogOut, BookOpen } from "lucide-react";
+import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import type { AdminSidebarProps } from "./adminSidebar.types";
 import { useRouterLogic } from "../../router/routerLogic";
 import { useLogout } from "../../hooks/useLogout";
@@ -15,15 +16,12 @@ export function AdminSidebar({ activeItem }: AdminSidebarProps) {
   return (
     <aside className="w-64 bg-[var(--color-primary)] flex flex-col shrink-0">
       <div className="px-6 py-6">
-        <div className="flex items-center gap-2">
-          <Shield size={20} className="text-[var(--color-primary-content)]" />
-          <span className="text-[var(--color-primary-content)] font-bold text-lg">
-            Cont/x
-          </span>
-        </div>
-        <p className="text-[var(--color-primary-content)]/70 text-[10px] uppercase tracking-wide mt-1">
-          Secure Ecosystem
-        </p>
+        <img
+          src={contxWhiteWordmark}
+          alt="Cont/x"
+          width={89}
+          className="-ml-[3px] h-auto"
+        />
       </div>
 
             <nav className="px-4 flex flex-col gap-1">

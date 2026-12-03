@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, X, ChevronLeft, ChevronRight } from "lucide-react";
+import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import { MultipleChoiceOptions } from "../../components/examQuestion/multipleChoiceOptions";
 import { QuestionMapGrid } from "../../components/examQuestion/questionMapGrid";
 import { useExamResultDetails } from "../../hooks/useExamResultDetails";
@@ -101,7 +102,7 @@ export function ExamReviewScreen() {
     <div className="h-screen w-full flex flex-col overflow-hidden bg-[var(--bg-sidebar)] text-[var(--text-primary)]">
       <header className="h-14 shrink-0 grid grid-cols-[1fr_minmax(0,20rem)_1fr] items-center gap-4 px-6 border-b border-[var(--border-primary)]">
         <div className="flex min-w-0 items-center gap-5">
-          <span className="text-lg font-bold text-[var(--text-inverted)]">Cont/x</span>
+          <img src={contxWhiteWordmark} alt="Cont/x" width={76} className="h-auto shrink-0" />
           <span className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-inverted-secondary)]">{details?.examTitle}</span>
         </div>
         <div className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--text-inverted-secondary)]">

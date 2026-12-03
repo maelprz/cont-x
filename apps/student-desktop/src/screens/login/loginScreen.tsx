@@ -130,7 +130,7 @@ export function LoginScreen() {
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
       {/* ── Header ── */}
-      <AppHeader />
+      <AppHeader variant="minimal" />
 
       {/* ── Main canvas ── */}
       <main className="flex-grow flex items-center justify-center px-6 py-4 relative overflow-hidden">
@@ -227,11 +227,10 @@ export function LoginScreen() {
         </div>
       </main>
 
-      {/* ── Footer — unchanged ── */}
-      <footer className="h-11 flex-shrink-0 flex items-center px-12 border-t border-[#424754] backdrop-blur-sm bg-[var(--bg-footer)]">
+      <footer className="h-11 flex-shrink-0 flex items-center px-12 border-t border-[#424754] bg-[var(--bg-sidebar)]">
         <div className="flex justify-end items-center w-full max-w-[1280px] mx-auto">
           <span className="font-mono text-[10px] text-[var(--text-fine-print)]">
-            SYSTEM VER: 4.2.0-ACADEMIC
+            &copy; {new Date().getFullYear()} Cont/x. All rights reserved.
           </span>
         </div>
       </footer>

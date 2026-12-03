@@ -54,7 +54,7 @@ export function DashboardScreen(_props: DashboardScreenProps) {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-y-auto bg-[var(--bg-app)] text-[var(--text-primary)]">
+    <div className="flex flex-col h-screen overflow-x-hidden overflow-y-auto bg-[var(--bg-app)] text-[var(--text-primary)]">
       <AppHeader title="Dashboard" />
       {/* "Welcome back" hero — converted to Tailwind */}
       <div className="flex items-start justify-between gap-4 px-4 sm:px-8 pt-8">
@@ -117,7 +117,7 @@ export function DashboardScreen(_props: DashboardScreenProps) {
             <button
               type="button"
               onClick={() => navigateTo("archive")} // navigateTo is already destructured at the top of this file
-              className="text-[var(--accent-blue)] text-xs bg-transparent cursor-pointer"
+              className="text-[var(--accent-blue)] text-sm font-medium bg-transparent cursor-pointer"
             >
               View archive
             </button>
@@ -210,7 +210,7 @@ export function DashboardScreen(_props: DashboardScreenProps) {
                             e.stopPropagation();
                             handleViewResult(entry.id);
                           }}
-                          className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-transparent text-[var(--text-primary)] text-xs font-normal cursor-pointer hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] transition-colors duration-150"
+                          className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-transparent text-[var(--text-primary)] text-sm font-medium cursor-pointer hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] transition-colors duration-150"
                         >
                           View Results
                         </button>

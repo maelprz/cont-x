@@ -10,5 +10,6 @@
   background-color: var(
     --bg-app
   ); /* main app background, behind whatever screen renders here */
+  overflow-x: hidden;
   overflow-y: auto; /* scrolls independently if a screen's content is taller than the window */
 }

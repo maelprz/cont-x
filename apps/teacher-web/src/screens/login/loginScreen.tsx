@@ -1,4 +1,5 @@
 import { useState } from "react";
+import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import { useAuth } from "../../hooks/useAuth";
 
 function PersonIcon() {
@@ -132,18 +133,18 @@ export function LoginScreen() {
       }}
     >
       <header
-        className="h-14 flex-shrink-0 flex items-center px-12 border-b backdrop-blur-md"
+        className="h-14 flex-shrink-0 flex items-center px-5 border-b backdrop-blur-md"
         style={{
           backgroundColor: "var(--color-primary)",
           borderColor: "var(--color-base-content)",
         }}
       >
-        <span
-          className="text-[20px] font-bold tracking-[5px]"
-          style={{ color: "var(--color-primary-content)" }}
-        >
-          Cont/x
-        </span>
+        <img
+          src={contxWhiteWordmark}
+          alt="Cont/x"
+          width={89}
+          className="-ml-[3px] h-auto"
+        />
       </header>
 
       <main className="flex-grow flex items-center justify-center px-6 py-4 relative overflow-hidden">
@@ -253,7 +254,7 @@ export function LoginScreen() {
                 "color-mix(in oklab, var(--color-base-200) 35%, transparent)",
             }}
           >
-            SYSTEM VER: 4.2.0-ACADEMIC
+            &copy; {new Date().getFullYear()} Cont/x. All rights reserved.
           </span>
         </div>
       </footer>

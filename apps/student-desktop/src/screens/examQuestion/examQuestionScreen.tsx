@@ -1,5 +1,6 @@
 import { Flag } from "lucide-react";
 import { Suspense, useState, useMemo, useEffect, useRef } from "react";
+import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import { useRouterLogic } from "../../router/routerLogic";
 import { useExamSessionStore } from "../../stores/useExamSessionStore";
 import { useExamQuestions } from "../../hooks/useExamQuestions"; 
@@ -784,15 +785,13 @@ export function ExamQuestionScreen({
       <header className="h-14 flex-shrink-0 flex items-center px-6 border-b border-[var(--border-primary)] backdrop-blur-md z-10 bg-[var(--bg-sidebar)]">
         <div className="flex items-center justify-between w-full gap-4">
           {/* Brand */}
-          <div className="flex flex-row items-center gap-5 flex-shrink-0">
-            <span className="text-[var(--text-inverted)] text-lg font-bold tracking-tight">
-              Cont/x
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-inverted-secondary)]">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+            <img src={contxWhiteWordmark} alt="Cont/x" width={76} className="h-auto shrink-0" />
+            <span className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-inverted-secondary)]" title={examTitle}>
               {examTitle}
             </span>
             {savedExam && (
-              <span role="status" className="text-xs text-[var(--text-inverted-secondary)]">
+              <span role="status" className="shrink-0 text-xs text-[var(--text-inverted-secondary)]">
                 Offline ready
               </span>
             )}
@@ -956,11 +955,12 @@ export function ExamQuestionScreen({
             </span>
           )}
           <span className="font-mono text-[10px] text-[var(--border-primary)]">
-            T-STAMP:{" "}
-            {new Date().toLocaleTimeString("en-GB", {
-              hour: "2-digit",
+            Time:{" "}
+            {new Date().toLocaleTimeString("en-US", {
+              hour: "numeric",
               minute: "2-digit",
               second: "2-digit",
+              hour12: true,
             })}
           </span>
         </div>
