@@ -1,5 +1,5 @@
 import { supabase } from "./supabaseClient";
-import type { AuditLogEntry, AuditActionType } from "../screens/auditLogs/auditLogsScreen.types";
+import type { AuditActionType, AuditLogPage } from "../screens/auditLogs/auditLogsScreen.types";
 
 // shape of the data needed to write one new log row
 export interface CreateAuditLogPayload {
@@ -31,23 +31,20 @@ export async function logAdminAction(payload: CreateAuditLogPayload): Promise<vo
   }
 }
 
-// fetches every audit log row, newest first
-export async function getAuditLogs(): Promise<AuditLogEntry[]> {
-  const { data, error } = await supabase
-    .from("audit_logs")
-    .select("id, admin_name, action_type, target_name, target_role, details, performed_at")
-    .order("performed_at", { ascending: false });
+export const AUDIT_LOG_PAGE_SIZE = 50;
 
+export async function getAuditLogs(
+  search: string,
+  action: AuditActionType | "all",
+  page: number,
+  signal: AbortSignal,
+): Promise<AuditLogPage> {
+  const { data, error } = await supabase.rpc("get_admin_action_logs", {
+    p_search: search.trim(),
+    p_action_type: action === "all" ? null : action,
+    p_limit: AUDIT_LOG_PAGE_SIZE,
+    p_offset: page * AUDIT_LOG_PAGE_SIZE,
+  }).abortSignal(signal);
   if (error) throw new Error(error.message);
-
-  // convert snake_case database rows into the camelCase shape the screen expects
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    adminName: row.admin_name,
-    actionType: row.action_type as AuditActionType,
-    targetName: row.target_name,
-    targetRole: row.target_role,
-    details: row.details,
-    performedAt: row.performed_at,
-  }));
+  return data as AuditLogPage;
 }

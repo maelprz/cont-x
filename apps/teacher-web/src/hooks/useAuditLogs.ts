@@ -1,37 +1,45 @@
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { getAuditLogs } from "../services/auditLogService";
-import type { AuditLogEntry } from "../screens/auditLogs/auditLogsScreen.types";
+import type { AuditActionType, AuditLogPage } from "../screens/auditLogs/auditLogsScreen.types";
 
-interface UseAuditLogsReturn {
-  logs: AuditLogEntry[];
-  isLoading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-}
+export function useAuditLogs(search: string, action: AuditActionType | "all", page: number) {
+  const filterKey = JSON.stringify([search, action]);
+  const [result, setResult] = useState<{
+    filterKey: string;
+    page: number;
+    data?: AuditLogPage;
+    error?: string;
+  }>();
 
-export function useAuditLogs(): UseAuditLogsReturn {
-  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // fetches the full audit log list and stores it in state
-  const refetch = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await getAuditLogs();
-      setLogs(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load audit logs.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  // runs once when the screen first mounts
   useEffect(() => {
-    refetch();
-  }, [refetch]);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(async () => {
+      try {
+        const data = await getAuditLogs(search, action, page, controller.signal);
+        if (!controller.signal.aborted) setResult({ filterKey, page, data });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setResult({
+            filterKey,
+            page,
+            error: error instanceof Error ? error.message : "Failed to load audit logs.",
+          });
+        }
+      }
+    }, 200);
 
-  return { logs, isLoading, error, refetch };
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [search, action, page, filterKey]);
+
+  const matchingResult = result?.filterKey === filterKey ? result : undefined;
+  const isLoading = matchingResult?.page !== page;
+  return {
+    data: matchingResult?.data,
+    displayedPage: matchingResult?.page ?? page,
+    error: isLoading ? undefined : matchingResult?.error,
+    isLoading,
+  };
 }
