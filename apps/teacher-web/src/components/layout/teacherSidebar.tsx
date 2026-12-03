@@ -163,12 +163,12 @@ export function TeacherSidebar({ activeItem }: TeacherSidebarProps) {
             </button>
             <button
               aria-current={activeItem === "auditLogs" ? "page" : undefined}
-              title="Audit Logs"
+              title="Admin Logs"
               onClick={() => navigateTo("auditLogs")}
               className={`${navItemBase} ${activeItem === "auditLogs" ? navItemActive : navItemInactive}`}
             >
               <FileClock size={16} />
-              <span>Audit Logs</span>
+              <span>Admin Logs</span>
             </button>
           </>
         )}

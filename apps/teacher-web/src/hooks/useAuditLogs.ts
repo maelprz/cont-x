@@ -22,7 +22,7 @@ export function useAuditLogs(search: string, action: AuditActionType | "all", pa
           setResult({
             filterKey,
             page,
-            error: error instanceof Error ? error.message : "Failed to load audit logs.",
+            error: error instanceof Error ? error.message : "Failed to load admin logs.",
           });
         }
       }

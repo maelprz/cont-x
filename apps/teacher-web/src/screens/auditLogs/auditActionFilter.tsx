@@ -23,7 +23,7 @@ export function AuditActionFilter({ value, onChange, labels }: {
       <span className="text-sm text-[var(--color-base-content)]/70">
         {value === "all" ? "All actions" : labels[value]}
       </span>
-      <FilterPopover label="Filter audit actions" activeCount={value === "all" ? 0 : 1}
+      <FilterPopover label="Filter admin log actions" activeCount={value === "all" ? 0 : 1}
         onClear={() => onChange("all")}>
         <FilterColumns
           first={

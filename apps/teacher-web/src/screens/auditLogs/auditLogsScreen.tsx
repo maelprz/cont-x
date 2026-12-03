@@ -80,11 +80,11 @@ export function AuditLogsScreen() {
         />
 
         <main className="flex-1 overflow-y-auto px-8 py-6">
-          <p className="text-xs opacity-60 mb-2">Core System &gt; Audit Logs</p>
+          <p className="text-xs opacity-60 mb-2">Core System &gt; Admin Logs</p>
 
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold mb-1">Audit Logs</h1>
+              <h1 className="text-2xl font-bold mb-1">Admin Logs</h1>
               <p className="text-sm opacity-70 max-w-xl">
                 Review account and class changes, exam code checks, and student attempts.
               </p>
@@ -123,7 +123,7 @@ export function AuditLogsScreen() {
           {isLoading && !data && (
             <div role="status" className="flex items-center gap-2 text-sm opacity-60 py-8">
               <Loader2 size={16} className="animate-spin" />
-              Loading audit logs...
+              Loading admin logs...
             </div>
           )}
 
@@ -210,7 +210,7 @@ export function AuditLogsScreen() {
                 {logs.length ? `Showing ${firstEntry}–${firstEntry + logs.length - 1} of ${data.total} entries` : `Showing 0 of ${data.total} entries`}
               </p>
               {pageCount > 1 && (
-                <nav aria-label="Audit log pages" className="flex items-center gap-2">
+                <nav aria-label="Admin log pages" className="flex items-center gap-2">
                   <button type="button" disabled={displayedPage === 0} aria-disabled={isLoading || undefined}
                     onClick={() => { if (!isLoading) setPage(displayedPage - 1); }} className={pageButtonClass}>
                     <ChevronLeft size={16} aria-hidden="true" /> Previous

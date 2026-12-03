@@ -55,9 +55,8 @@ export function AdminSidebar({ activeItem }: AdminSidebarProps) {
           Subjects &amp; Classes
         </button>
 
-        {/* Audit Logs nav item, now under Main Menu */}
         <button
-          onClick={() => navigateTo("auditLogs")} // opens the Audit Logs screen
+          onClick={() => navigateTo("auditLogs")}
           className={`${navItemBase} ${
             activeItem === "auditLogs"
               ? "bg-[var(--color-primary-content)]/15 text-[var(--color-primary-content)]" // highlighted when active
@@ -65,7 +64,7 @@ export function AdminSidebar({ activeItem }: AdminSidebarProps) {
           }`}
         >
           <FileClock size={16} />
-          Audit Logs
+          Admin Logs
         </button>
       </nav>
 

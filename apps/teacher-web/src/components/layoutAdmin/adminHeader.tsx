@@ -2,7 +2,7 @@ import { Search } from "lucide-react"; // pre-made icon components
 import type { AdminHeaderProps } from "./adminHeader.types";
 import type { ChangeEvent } from "react";
 
-// Single shared header bar - used across every admin screen (User Management, Audit Logs, etc).
+// Shared header across admin screens, including User Management and Admin Logs.
 export function AdminHeader({
   onSearchChange,
   searchValue = "",

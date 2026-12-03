@@ -1,4 +1,4 @@
-// Defines the shape of data the Audit Logs screen needs.
+// Defines the data used by the Admin Logs screen.
 
 export type AuditActionType =
   | "create"
