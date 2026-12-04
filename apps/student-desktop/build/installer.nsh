@@ -18,6 +18,49 @@
     ${EndIf}
   !macroend
 
+  !macro customInstall
+    !ifndef DO_NOT_CREATE_DESKTOP_SHORTCUT
+      Push "$newDesktopLink"
+      Call SetDesktopShortcutIcon
+    !endif
+  !macroend
+
+  !ifndef DO_NOT_CREATE_DESKTOP_SHORTCUT
+    Function SetDesktopShortcutIcon
+      Exch $3
+      ${If} ${FileExists} "$3"
+        Push $0
+        Push $1
+        Push $2
+
+        ; Edit the existing link to preserve its target and other properties.
+        !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+        ${If} $0 P<> 0
+          ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+          ${If} $1 P<> 0
+            ${IPersistFile::Load} $1 '("$3",2).r2'
+            ${If} $2 = 0
+              ${IShellLink::SetIconLocation} $0 '("$INSTDIR\resources\contx-desktop-shortcut.ico",0).r2'
+              ${If} $2 = 0
+                ${IPersistFile::Save} $1 '("$3",1).r2'
+                ${If} $2 = 0
+                  System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$3", p 0)'
+                ${EndIf}
+              ${EndIf}
+            ${EndIf}
+            ${IUnknown::Release} $1 ""
+          ${EndIf}
+          ${IUnknown::Release} $0 ""
+        ${EndIf}
+
+        Pop $2
+        Pop $1
+        Pop $0
+      ${EndIf}
+      Pop $3
+    FunctionEnd
+  !endif
+
   Function SetSetupWindowIcon
     Push $0
     Push $1
