@@ -21,6 +21,10 @@
     {
       "from": "electron/native/keyboard-hook/build/Release/keyboard_hook.node",
       "to": "native/keyboard_hook.node"
+    },
+    {
+      "from": "build/contx-navy-setup.ico",
+      "to": "contx-desktop-shortcut.ico"
     }
   ],
   "asarUnpack": [
