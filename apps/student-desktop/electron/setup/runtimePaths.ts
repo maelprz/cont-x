@@ -12,6 +12,7 @@ export function getRuntimePaths(
 
   return {
     gcc: join(mingw, 'bin', 'gcc.exe'),
+    gccManifest: join(mingw, 'x86_64-w64-mingw32', 'lib', 'default-manifest.o'),
     keyboardHook: isPackaged
       ? join(resourcesPath, 'native', 'keyboard_hook.node')
       : join(

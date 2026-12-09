@@ -1,10 +1,11 @@
 import { app } from 'electron';
 import { spawn, spawnSync } from 'child_process';
-import { cpSync, existsSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from 'fs';
-import { join, dirname, delimiter } from 'path';
+import { copyFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'fs';
+import { basename, join, dirname, delimiter, toNamespacedPath } from 'path';
 import { tmpdir } from 'os';
 import { getRuntimePaths } from '../setup/runtimePaths';
 import { recordNativeEvent } from '../technicalLogs';
+import { withWindowsCompilerPath } from './windowsCompilerPath';
 
 export interface CompileResult {
   success: boolean;
@@ -22,80 +23,80 @@ export interface RunResult {
 const COMPILE_TIMEOUT_MS = 15_000;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
-function resolveCompiler(gcc: string): string {
-  const mingw = dirname(dirname(gcc));
-  const compilerDir = join('libexec', 'gcc', 'x86_64-w64-mingw32');
-  const version = existsSync(join(mingw, compilerDir))
-    ? readdirSync(join(mingw, compilerDir)).find((entry) =>
-        existsSync(join(mingw, compilerDir, entry, 'cc1.exe')))
-    : undefined;
-  if (!existsSync(gcc) || !version) {
-    throw new Error('The bundled C compiler is incomplete.');
-  }
-  if (!/\s/.test(mingw)) return gcc;
+const TOOLCHAIN_ENV_OVERRIDES = new Set([
+  'PATH', 'TEMP', 'TMP', 'TMPDIR', 'GCC_EXEC_PREFIX', 'COMPILER_PATH', 'LIBRARY_PATH',
+  'CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'OBJC_INCLUDE_PATH',
+]);
 
-  const cache = join(tmpdir(), 'contx-mingw-copy', version);
-  if (/\s/.test(cache)) {
-    throw new Error('GCC requires a compiler path without spaces. Ask your exam administrator for help.');
-  }
-  const cachedGcc = join(cache, 'bin', 'gcc.exe');
-  if (!existsSync(cachedGcc) || !existsSync(join(cache, compilerDir, version, 'cc1.exe'))) {
-    cpSync(mingw, cache, { recursive: true });
-  }
-  return cachedGcc;
-}
-
-// Find the bundled compiler and expose its DLLs to child processes only.
+// Keep the bundled compiler isolated from external toolchains on the machine.
 function compilerEnvironment() {
-  const runtimePaths = getRuntimePaths(
+  const { gcc, gccManifest } = getRuntimePaths(
     app.isPackaged,
     process.resourcesPath,
     process.env.APP_ROOT ?? app.getAppPath(),
   );
-  const gcc = resolveCompiler(runtimePaths.gcc);
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^CONTX_MYSQL_/i.test(key)) delete env[key];
+    const name = key.toUpperCase();
+    if (TOOLCHAIN_ENV_OVERRIDES.has(name) || name.startsWith('CONTX_MYSQL_')) delete env[key];
   }
+  const windowsDir = process.env.SystemRoot ?? process.env.WINDIR;
+  const systemPaths = windowsDir ? [join(windowsDir, 'System32'), windowsDir] : [];
   return {
     gcc,
-    env: {
-      ...env,
-      PATH: [dirname(gcc), process.env.PATH ?? ''].join(delimiter),
-    },
+    gccManifest,
+    env,
+    systemPaths,
   };
 }
 
 // Compile in a unique temporary directory without copying MinGW.
 export function compileSource(sourceCode: string): CompileResult {
   const started = Date.now();
-  const workDir = mkdtempSync(join(tmpdir(), 'contx-submission-'));
+  const tempRoot = tmpdir();
+  const workName = basename(mkdtempSync(toNamespacedPath(join(tempRoot, 'contx-submission-'))));
+  const workDir = join(tempRoot, workName);
   const sourcePath = join(workDir, 'submission.c');
   const binaryPath = join(workDir, 'submission.exe');
 
   try {
     writeFileSync(sourcePath, sourceCode, 'utf-8');
 
-    const { gcc, env } = compilerEnvironment();
+    const { gcc, gccManifest, env, systemPaths } = compilerEnvironment();
+    if (!existsSync(gcc) || !existsSync(gccManifest)) {
+      throw new Error('The bundled C compiler is incomplete. Reinstall Contx Desktop.');
+    }
 
-    const proc = spawnSync(
-      gcc,
-      [
-        '-std=c11',
-        '-Wall',
-        '-Werror',
-        'submission.c',
-        '-o',
-        'submission.exe',
-      ],
-      {
-        cwd: workDir,
-        env,
-        encoding: 'utf-8',
-        windowsHide: true,
-        timeout: COMPILE_TIMEOUT_MS,
-        maxBuffer: MAX_OUTPUT_BYTES,
-      },
+    // MinGW's default manifest spec splits an absolute path at spaces.
+    // Link that same manifest as an explicit relative input. -B./ prevents
+    // MinGW's absolute-path manifest spec from adding a second copy.
+    copyFileSync(gccManifest, join(workDir, 'default-manifest.o'));
+    const proc = withWindowsCompilerPath(dirname(dirname(gcc)), compilerRoot =>
+      withWindowsCompilerPath(workDir, cwd => {
+        const bin = join(compilerRoot, 'bin');
+        return spawnSync(
+          join(bin, 'gcc.exe'),
+          [
+            '-B./',
+            '-no-canonical-prefixes',
+            '-std=c11',
+            '-Wall',
+            '-Werror',
+            'submission.c',
+            'default-manifest.o',
+            '-o',
+            'submission.exe',
+          ],
+          {
+            cwd,
+            env: { ...env, PATH: [bin, ...systemPaths].join(delimiter), TMPDIR: cwd, TEMP: cwd, TMP: cwd },
+            encoding: 'utf-8',
+            windowsHide: true,
+            timeout: COMPILE_TIMEOUT_MS,
+            maxBuffer: MAX_OUTPUT_BYTES,
+          },
+        );
+      }),
     );
 
     if (proc.status !== 0) {
@@ -138,12 +139,31 @@ export function runBinary(
   stdinInput: string,
   timeoutMs: number,
 ): Promise<RunResult> {
+  const { gcc, env, systemPaths } = compilerEnvironment();
+  return withWindowsCompilerPath(dirname(dirname(gcc)), compilerRoot =>
+    withWindowsCompilerPath(dirname(binaryPath), cwd =>
+      runProgram(join(cwd, basename(binaryPath)), cwd, stdinInput, timeoutMs, {
+        ...env,
+        PATH: [join(compilerRoot, 'bin'), ...systemPaths].join(delimiter),
+        TEMP: cwd,
+        TMP: cwd,
+        TMPDIR: cwd,
+      }),
+    ),
+  );
+}
+
+function runProgram(
+  binaryPath: string,
+  cwd: string,
+  stdinInput: string,
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv,
+): Promise<RunResult> {
   const started = Date.now();
   return new Promise((resolve) => {
-    const { env } = compilerEnvironment();
-
     const child = spawn(binaryPath, [], {
-      cwd: dirname(binaryPath),
+      cwd,
       env,
       windowsHide: true,
     });
