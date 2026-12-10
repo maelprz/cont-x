@@ -2,9 +2,13 @@ import { app, ipcMain } from "electron";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { safeTechnicalCode, trackedSupabaseFetch, type TechnicalEvent, type TechnicalEventInput } from "../../../packages/shared/technicalEvents";
+import { safeTechnicalCode, technicalLogBatchSize, trackedSupabaseFetch, type TechnicalEvent, type TechnicalEventInput } from "../../../packages/shared/technicalEvents";
 
 const maxPending = 600;
+const routineStorageChannels = new Set([
+  "save-offline-draft", "list-offline-operations", "enqueue-offline-operation",
+  "acknowledge-offline-operation", "update-offline-timing",
+]);
 const streamId = randomUUID();
 let pending: TechnicalEvent[] | undefined;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -52,9 +56,9 @@ export function registerTechnicalLogging(isMainFrame: (event: Electron.IpcMainEv
   app.on("child-process-gone", (_event, details) => recordNativeEvent({ kind: "crash", operation: "child_process", outcome: "failure", detail_code: safeTechnicalCode(details.reason) }));
   app.on("before-quit", () => { recordNativeEvent({ kind: "lifecycle", operation: "electron_quit" }); save(); });
 
-  ipcMain.handle("list-technical-events", (event) => isMainFrame(event) ? events().slice(0, 40) : []);
+  ipcMain.handle("list-technical-events", (event) => isMainFrame(event) ? events().slice(0, technicalLogBatchSize) : []);
   ipcMain.handle("ack-technical-events", (event, ids: unknown) => {
-    if (!isMainFrame(event) || !Array.isArray(ids) || ids.length > 40 || ids.some((id) => typeof id !== "string")) return;
+    if (!isMainFrame(event) || !Array.isArray(ids) || ids.length > technicalLogBatchSize || ids.some((id) => typeof id !== "string")) return;
     const sent = new Set(ids);
     pending = events().filter(({ id }) => !sent.has(id));
     save();
@@ -62,6 +66,7 @@ export function registerTechnicalLogging(isMainFrame: (event: Electron.IpcMainEv
   ipcMain.on("observe-technical-ipc", (event, channel: unknown, outcome: unknown, duration: unknown) => {
     if (!isMainFrame(event) || typeof channel !== "string" || !/^[a-z-]{1,48}$/.test(channel) ||
       (outcome !== "success" && outcome !== "failure") || typeof duration !== "number" || !Number.isFinite(duration)) return;
+    if (outcome === "success" && routineStorageChannels.has(channel)) return;
     const kind = channel === "run-test-cases" || channel === "run-local-code" || channel === "grade-local-submission" ? "compiler" : "lifecycle";
     recordNativeEvent({ kind, operation: safeTechnicalCode(channel), outcome, duration_ms: Math.max(0, Math.min(duration, 3600000)),
       ...(outcome === "failure" ? { detail_code: "ipc_failed" } : {}) });

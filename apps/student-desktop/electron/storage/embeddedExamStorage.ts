@@ -11,6 +11,7 @@ export function openEmbeddedExamStorage(file: string) {
     db.exec(`
       PRAGMA busy_timeout = 5000;
       PRAGMA foreign_keys = ON;
+      PRAGMA synchronous = FULL;
       CREATE TABLE IF NOT EXISTS offline_exam_snapshots (
         student_id TEXT NOT NULL,
         session_id TEXT NOT NULL,
@@ -26,6 +27,12 @@ export function openEmbeddedExamStorage(file: string) {
         UNIQUE (student_id, session_id, slot),
         FOREIGN KEY (student_id, session_id)
           REFERENCES offline_exam_snapshots (student_id, session_id) ON DELETE CASCADE
+      );
+      CREATE TABLE IF NOT EXISTS offline_exam_draft_journal (
+        student_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        draft TEXT NOT NULL,
+        PRIMARY KEY (student_id, session_id)
       );
     `);
   } catch (error) {
@@ -61,6 +68,20 @@ export function openEmbeddedExamStorage(file: string) {
       const result = db.prepare(`UPDATE offline_exam_snapshots SET snapshot = json_set(snapshot, '$.draft', json(?))
         WHERE student_id = ? AND session_id = ?`).run(JSON.stringify(draft), key.studentId, key.sessionId);
       if (!result.changes) throw new Error("Offline exam snapshot is missing.");
+    },
+    journalDraft(key: OfflineAttemptKey, draft: string) {
+      db.prepare(`INSERT INTO offline_exam_draft_journal (student_id, session_id, draft) VALUES (?, ?, ?)
+        ON CONFLICT (student_id, session_id) DO UPDATE SET draft = excluded.draft`)
+        .run(key.studentId, key.sessionId, draft);
+    },
+    readJournaledDraft(key: OfflineAttemptKey): OfflineExamDraft | undefined {
+      const row = db.prepare(`SELECT draft FROM offline_exam_draft_journal
+        WHERE student_id = ? AND session_id = ?`).get(key.studentId, key.sessionId);
+      return row ? JSON.parse(String(row.draft)) : undefined;
+    },
+    clearJournaledDraft(key: OfflineAttemptKey, draft?: string) {
+      db.prepare(`DELETE FROM offline_exam_draft_journal WHERE student_id = ? AND session_id = ?
+        AND (? IS NULL OR draft = ?)`).run(key.studentId, key.sessionId, draft ?? null, draft ?? null);
     },
     enqueue(key: OfflineAttemptKey, operation: OfflineOperation) {
       db.prepare(`INSERT INTO offline_exam_queue (student_id, session_id, slot, operation) VALUES (?, ?, ?, ?)

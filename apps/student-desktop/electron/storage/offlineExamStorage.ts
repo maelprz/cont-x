@@ -11,6 +11,11 @@ let pool: Pool | undefined;
 let configFile: string | undefined;
 let embeddedFile: string | undefined;
 let embedded: ReturnType<typeof openEmbeddedExamStorage> | undefined;
+const draftWrites = new Map<string, { latest?: string; completion: Promise<void> }>();
+
+function attemptId(key: OfflineAttemptKey): string {
+  return `${key.studentId}:${key.sessionId}`;
+}
 
 export function configureOfflineExamStorage(sqlitePath: string, mysqlConfigPath?: string): void {
   embeddedFile = sqlitePath;
@@ -70,10 +75,8 @@ function getEmbeddedStorage() {
 export async function checkOfflineExamStorage(): Promise<"mysql" | "embedded"> {
   await checkGradingProtection();
   const db = getPool();
-  if (!db) {
-    getEmbeddedStorage().check();
-    return "embedded";
-  }
+  getEmbeddedStorage().check();
+  if (!db) return "embedded";
 
   await db.query({
     sql: `CREATE TABLE IF NOT EXISTS offline_exam_snapshots (
@@ -128,6 +131,7 @@ export async function loadOfflineExam(key: OfflineAttemptKey): Promise<OfflineEx
   const snapshot = typeof rows[0].snapshot === 'string' ? JSON.parse(rows[0].snapshot) : rows[0].snapshot;
   const queued = rows[0].submission;
   const operation = typeof queued === "string" ? JSON.parse(queued) : queued;
+  snapshot.draft = getEmbeddedStorage().readJournaledDraft(key) ?? snapshot.draft;
   return openStoredExam(restoreExam(key, snapshot, operation));
 }
 
@@ -151,12 +155,40 @@ export async function saveLocalGradingState(key: OfflineAttemptKey, state: Offli
 export async function saveOfflineDraft(key: OfflineAttemptKey, draft: OfflineExamDraft): Promise<void> {
   const db = getPool();
   if (!db) return getEmbeddedStorage().saveDraft(key, draft);
-  const [result] = await db.execute<ResultSetHeader>({
-    sql: `UPDATE offline_exam_snapshots SET snapshot = JSON_SET(snapshot, '$.draft', CAST(? AS JSON))
-      WHERE student_id = ? AND session_id = ?`,
-    timeout: TIMEOUT_MS,
-  }, [JSON.stringify(draft), key.studentId, key.sessionId]);
-  if (!result.affectedRows) throw new Error("Offline exam snapshot is missing.");
+
+  // Commit to the local journal before waiting for MySQL so a reboot can recover the newest edit.
+  const journal = getEmbeddedStorage();
+  const payload = JSON.stringify(draft);
+  journal.journalDraft(key, payload);
+  const id = attemptId(key);
+  const pending = draftWrites.get(id);
+  if (pending) {
+    pending.latest = payload;
+    return pending.completion;
+  }
+
+  const queue: { latest?: string; completion: Promise<void> } = {
+    latest: payload,
+    completion: Promise.resolve().then(async () => {
+      try {
+        while (queue.latest) {
+          const next = queue.latest;
+          queue.latest = undefined;
+          const [result] = await db.execute<ResultSetHeader>({
+            sql: `UPDATE offline_exam_snapshots SET snapshot = JSON_SET(snapshot, '$.draft', CAST(? AS JSON))
+              WHERE student_id = ? AND session_id = ?`,
+            timeout: TIMEOUT_MS,
+          }, [next, key.studentId, key.sessionId]);
+          if (!result.affectedRows) throw new Error("Offline exam snapshot is missing.");
+          journal.clearJournaledDraft(key, next);
+        }
+      } finally {
+        draftWrites.delete(id);
+      }
+    }),
+  };
+  draftWrites.set(id, queue);
+  return queue.completion;
 }
 
 export async function enqueueOfflineOperation(key: OfflineAttemptKey, operation: OfflineOperation): Promise<void> {
@@ -199,7 +231,9 @@ export async function acknowledgeOfflineOperation(key: OfflineAttemptKey, operat
   const slot = queueSlot(operation);
   if (operation.kind === "submit") {
     // Reopen the frozen draft after a teacher extension.
+    await draftWrites.get(attemptId(key))?.completion.catch(() => {});
     const connection = await db.getConnection();
+    let reopened = false;
     try {
       await connection.beginTransaction();
       const [deleted] = await connection.execute<ResultSetHeader>({
@@ -207,7 +241,8 @@ export async function acknowledgeOfflineOperation(key: OfflineAttemptKey, operat
           AND JSON_UNQUOTE(JSON_EXTRACT(operation, '$.id')) = ?`,
         timeout: TIMEOUT_MS,
       }, [key.studentId, key.sessionId, operation.id]);
-      if (deleted.affectedRows) {
+      reopened = deleted.affectedRows > 0;
+      if (reopened) {
         await connection.execute({
           sql: `UPDATE offline_exam_snapshots
             SET snapshot = JSON_REMOVE(JSON_SET(snapshot, '$.draft', CAST(? AS JSON)), '$.gradingState.submission')
@@ -222,6 +257,7 @@ export async function acknowledgeOfflineOperation(key: OfflineAttemptKey, operat
     } finally {
       connection.release();
     }
+    if (reopened) getEmbeddedStorage().clearJournaledDraft(key);
     return;
   }
   await db.execute({
@@ -247,10 +283,12 @@ export async function updateOfflineTiming(
 export async function deleteOfflineExam(key: OfflineAttemptKey): Promise<void> {
   const db = getPool();
   if (!db) return getEmbeddedStorage().delete(key);
+  await draftWrites.get(attemptId(key))?.completion.catch(() => {});
   await db.execute({
     sql: "DELETE FROM offline_exam_snapshots WHERE student_id = ? AND session_id = ?",
     timeout: TIMEOUT_MS,
   }, [key.studentId, key.sessionId]);
+  getEmbeddedStorage().clearJournaledDraft(key);
 }
 
 export function closeOfflineExamStorage(): void {

@@ -228,12 +228,18 @@ export function LoginScreen() {
         </div>
       </main>
 
-      <footer className="h-11 flex-shrink-0 flex items-center px-12 border-t border-[#424754] bg-[var(--bg-sidebar)]">
-        <div className="flex justify-end items-center w-full max-w-[1280px] mx-auto">
-          <span className="font-mono text-[10px] text-[var(--text-fine-print)]">
-            &copy; {new Date().getFullYear()} Cont/x. All rights reserved.
-          </span>
-        </div>
+      <footer className="h-11 flex-shrink-0 flex items-center justify-between gap-3 pl-4 pr-4 sm:pr-12 border-t border-[#424754] bg-[var(--bg-sidebar)]">
+        <button
+          type="button"
+          onClick={() => window.ipcRenderer.exitApp()}
+          data-technical-action="exit_app"
+          className="shrink-0 rounded-md border border-white/25 bg-[var(--bg-sidebar)] px-4 py-1.5 text-sm font-semibold text-white hover:border-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          Exit
+        </button>
+        <span className="text-right font-mono text-[10px] text-[var(--text-fine-print)]">
+          &copy; {new Date().getFullYear()} Cont/x. All rights reserved.
+        </span>
       </footer>
     </div>
   );

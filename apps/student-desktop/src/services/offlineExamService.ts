@@ -25,6 +25,30 @@ export function forgetOfflineAttempt(key?: OfflineAttemptKey) {
   }
 }
 
+export async function recoverOfflineAttempt(user: AuthUser): Promise<OfflineExamSnapshot | null> {
+  const resume = getOfflineResumeIdentity();
+  const storedSessionId = resume?.user.id === user.id ? resume.sessionId : undefined;
+  if (storedSessionId) {
+    const exam = await window.ipcRenderer.loadOfflineExam({ studentId: user.id, sessionId: storedSessionId });
+    if (exam) return exam;
+  }
+
+  // The downloaded exam and draft can survive even if Chromium lost the resume pointer.
+  const { data, error } = await supabase.from("exam_sessions")
+    .select("id")
+    .eq("student_id", user.id)
+    .eq("status", "in_progress")
+    .order("joined_at", { ascending: false });
+  if (error) throw new Error("Could not check for a saved exam. Reconnect and try signing in again.");
+
+  for (const { id } of data) {
+    if (id === storedSessionId) continue;
+    const exam = await window.ipcRenderer.loadOfflineExam({ studentId: user.id, sessionId: id });
+    if (exam) return exam;
+  }
+  return null;
+}
+
 export async function prepareOfflineExam(
   studentId: string,
   sessionId: string,

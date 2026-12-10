@@ -248,6 +248,11 @@ function createWindow() {
   // prevents Vite from overriding the window title during dev
   win.on("page-title-updated", (evt) => evt.preventDefault());
 
+  // Windows can end the session without firing Electron's before-quit event.
+  // Ask Chromium to flush the saved attempt pointer and cached sign-in to disk.
+  const session = win.webContents.session;
+  win.on("query-session-end", () => session.flushStorageData());
+
   win.webContents.on("did-finish-load", () => {
     win?.webContents.send("main-process-message", new Date().toLocaleString());
   });
@@ -273,7 +278,7 @@ function createWindow() {
   }
 }
 
-// called when the student clicks logout — the only valid exit path
+// Handles Exit on the login screen and Logout in the sidebar.
 ipcMain.on("exit-app", (event) => {
   if (!win || event.senderFrame !== win.webContents.mainFrame) return;
   isExiting = true; // tell the close handler to allow the next close

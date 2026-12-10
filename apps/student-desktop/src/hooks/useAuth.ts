@@ -1,7 +1,7 @@
 import { useAuthStore } from "../stores/useAuthStore";
 import { useExamSessionStore } from "../stores/useExamSessionStore";
 import { useRouterLogic } from "../router/routerLogic";
-import { getOfflineResumeIdentity } from "../services/offlineExamService";
+import { recoverOfflineAttempt, rememberOfflineAttempt } from "../services/offlineExamService";
 import {
   login as loginService,
   logout as logoutService,
@@ -23,12 +23,10 @@ export function useAuth(): UseAuthReturn {
 
   async function login(idNumber: string, password: string) {
     const loggedInUser = await loginService(idNumber, password);
-    const resume = getOfflineResumeIdentity();
-    if (!loggedInUser.mustChangePassword && resume?.user.id === loggedInUser.id) {
-      const exam = await window.ipcRenderer.loadOfflineExam({
-        studentId: loggedInUser.id, sessionId: resume.sessionId,
-      });
+    if (!loggedInUser.mustChangePassword) {
+      const exam = await recoverOfflineAttempt(loggedInUser);
       if (exam) {
+        rememberOfflineAttempt(loggedInUser, exam.sessionId);
         useExamSessionStore.getState().restoreOfflineExam(exam);
         useRouterLogic.getState().navigateTo("examQuestion");
       }
