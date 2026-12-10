@@ -1,6 +1,6 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { gradeLocalSubmission, runLocalCode, withAttemptLock } from '../localGradingService';
-import { prepareOfflineExam } from '../prepareOfflineExam';
+import { OfflineExamSessionExpired, prepareOfflineExam } from '../prepareOfflineExam';
 import { publicExam } from '../storage/offlineStorageData';
 import type { SubmittedAnswer } from '../../src/services/examService';
 import type { OfflineAttemptKey, OfflineExamDraft, OfflineExamSnapshot, OfflineOperation } from "../../src/types/offlineExam";
@@ -47,6 +47,7 @@ export function registerOfflineExamHandlers(getWindow: () => BrowserWindow | nul
     try {
       return await prepareOfflineExam(snapshot, accessToken);
     } catch (error) {
+      if (error instanceof OfflineExamSessionExpired) return null;
       console.error("[offline exam] storage save failed", error instanceof Error ? error.name : "");
       throw new Error(error instanceof Error ? error.message : "Could not save the exam to local storage. Try again.");
     }

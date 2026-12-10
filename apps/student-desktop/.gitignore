@@ -36,3 +36,4 @@ electron/native/mingw/
 !/build/contx-navy-setup.ico
 !/build/contx-navy-setup-header.bmp
 !/build/installer.nsh
+!/build/check-update.ps1
