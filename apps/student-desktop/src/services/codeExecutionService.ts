@@ -13,6 +13,7 @@ export interface TestCaseResult {
   actualOutput: string;
   executionTimeMs: number | null;
   timedOut: boolean;
+  runtimeError?: string;
 }
 
 // Shape returned from either Run Tests or Run Code

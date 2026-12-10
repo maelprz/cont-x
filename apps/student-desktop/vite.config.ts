@@ -6,6 +6,17 @@ import tailwindcss from '@tailwindcss/vite'
 import { existsSync } from 'node:fs'
 import { connect } from 'node:net'
 import { spawn } from 'node:child_process'
+import { getRuntimePaths } from './electron/setup/runtimePaths'
+
+function checkDevelopmentRuntime() {
+  const { gcc, gccManifest, keyboardHook } = getRuntimePaths(false, '', __dirname)
+  const missing = []
+  if (!existsSync(gcc) || !existsSync(gccManifest)) missing.push('the portable MinGW compiler')
+  if (!existsSync(keyboardHook)) missing.push('the native keyboard hook')
+  if (missing.length) {
+    throw new Error(`Student desktop development is missing ${missing.join(' and ')}. Run npm run setup:dev in apps/student-desktop, then retry npm run dev.`)
+  }
+}
 
 function mysqlIsListening(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -55,8 +66,9 @@ export default defineConfig(async ({ mode, command, isPreview }) => {
   for (const [key, value] of Object.entries(localEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }
-  if (command === 'serve' && !isPreview && process.env.CONTX_OFFLINE_STORAGE !== 'embedded') {
-    await startConfiguredMysql()
+  if (command === 'serve' && !isPreview) {
+    checkDevelopmentRuntime()
+    if (process.env.CONTX_OFFLINE_STORAGE !== 'embedded') await startConfiguredMysql()
   }
   return {
     base: './',

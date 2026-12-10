@@ -14,7 +14,7 @@ int main() {
 `;
 
   console.log('Compiling...');
-  const compileResult = compileSource(sampleCode);
+  const compileResult = await compileSource(sampleCode);
 
   if (!compileResult.success || !compileResult.binaryPath) {
     console.error('Compile failed:');

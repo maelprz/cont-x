@@ -11,7 +11,7 @@ export async function verifyDependencies(): Promise<void> {
   verifyAudioDependency();
 
   // Verify the bundled compiler, linker, libraries, and runtime.
-  const compiled = compileSource(
+  const compiled = await compileSource(
     '#include <stdio.h>\n' +
     'int main(void) {\n' +
     '  puts("CONTX_READY");\n' +

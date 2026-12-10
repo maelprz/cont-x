@@ -47,7 +47,7 @@ export function registerCompilerHandlers(getWindow: () => BrowserWindow | null) 
 
 export async function executeTestCases(payload: RunTestCasesPayload) {
     const source = buildSource(payload.code, payload.programType, payload.mainCode);
-    const compileResult = compileSource(source);
+    const compileResult = await compileSource(source);
 
     if (!compileResult.success || !compileResult.binaryPath) {
       return { compileError: compileResult.stderr, results: [] };
@@ -74,8 +74,9 @@ export async function executeTestCases(payload: RunTestCasesPayload) {
         testCaseId: testCase.id,
         passed,
         actualOutput: runResult.stdout,
-        executionTimeMs: null,
+        executionTimeMs: runResult.executionTimeMs,
         timedOut: runResult.timedOut,
+        runtimeError: runResult.runtimeError,
       });
     }
 
