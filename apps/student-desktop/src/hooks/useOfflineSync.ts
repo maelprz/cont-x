@@ -76,11 +76,12 @@ export function useOfflineSync(
       const operations = local.operations;
       if (!operations.length) return;
       phase = "upload_offline_activity";
-      technicalLogs.record({ kind: "sync", operation: phase, detail_code: "started" });
       const outcome = await syncOfflineAttempt(exam, operations, receipt.current);
       const connected = navigator.onLine;
-      technicalLogs.record({ kind: "sync", operation: phase, outcome: connected || outcome ? "success" : "observed",
-        detail_code: outcome ?? (connected ? "queue_flushed" : "connection_interrupted"), duration_ms: Date.now() - started });
+      if (outcome || !connected) {
+        technicalLogs.record({ kind: "sync", operation: phase, outcome: outcome ? "success" : "observed",
+          detail_code: outcome ?? "connection_interrupted", duration_ms: Date.now() - started });
+      }
       if (outcome === "extended") {
         pending.current = undefined;
         receipt.current = null;

@@ -18,6 +18,10 @@ export interface TechnicalEvent extends TechnicalEventInput {
   occurred_at: string;
 }
 
+// The deployed ingestion RPC accepts at most 50 events per request.
+export const technicalLogBatchSize = 50;
+export const technicalLogFlushIntervalMs = 30_000;
+
 const metadataCode = /^[a-z][a-z0-9_]{0,63}$/;
 
 export function safeTechnicalCode(value: string, fallback = "unknown"): string {
@@ -44,6 +48,7 @@ export function trackedSupabaseFetch(capture: () => RecordEvent, transport = glo
     const method = safeTechnicalCode(init?.method ?? (input instanceof Request ? input.method : "GET"));
     try {
       const response = await transport(input, init);
+      if (response.ok && operation === "rpc_get_session_timing") return response;
       const event: TechnicalEventInput = { kind: "request", operation, detail_code: method, status: response.status,
         outcome: response.ok ? "success" : "failure", duration_ms: Date.now() - started };
       const length = Number(response.headers.get("content-length"));

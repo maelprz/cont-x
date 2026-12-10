@@ -37,6 +37,7 @@ export async function prepareOfflineExam(snapshot: OfflineExamSnapshot, accessTo
         checkPenaltyPerAttempt: material[question.id].penaltyPerAttempt ?? question.checkPenaltyPerAttempt })),
       rules: snapshot.rules, timing: snapshot.timing, timingReceivedAt: snapshot.timingReceivedAt,
       gradingMaterial: material, gradingState: existing?.gradingState, draft: existing?.draft,
+      pendingSubmission: existing?.pendingSubmission,
       visibleTests: Object.fromEntries(Object.entries(material).filter(([, rubric]) => rubric.type === 'coding')
         .map(([id, rubric]) => [id, (rubric.tests ?? []).filter(test => test.is_hidden === false)])),
     };

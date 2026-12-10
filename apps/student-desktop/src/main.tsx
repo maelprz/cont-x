@@ -4,7 +4,7 @@ import App from './App.tsx'
 import './index.css'
 import { technicalLogs } from './services/supabaseClient'
 import { useRouterLogic } from './router/routerLogic'
-import { safeTechnicalCode } from '../../../packages/shared/technicalEvents'
+import { safeTechnicalCode, technicalLogFlushIntervalMs } from '../../../packages/shared/technicalEvents'
 
 technicalLogs.start(() => useRouterLogic.getState().currentScreen)
 useRouterLogic.subscribe((state, previous) => {
@@ -28,7 +28,7 @@ async function sendNativeLogs() {
 
 void sendNativeLogs()
 window.addEventListener('online', () => void sendNativeLogs())
-window.setInterval(() => void sendNativeLogs(), 5000)
+window.setInterval(() => void sendNativeLogs(), technicalLogFlushIntervalMs)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
