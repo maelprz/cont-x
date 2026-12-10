@@ -21,7 +21,7 @@ interface BaseBuilderQuestion {
   title: string;
   type: QuestionType;
   points: number;
-  description: string; // markdown
+  description: string; // plain text, or explicitly marked HTML for MCQ/coding prompts
   sectionId?: string | null; // the exam section this question sits in; null/absent = no sections used
   topicIds?: string[]; // legacy questions may need classification before their next save/publish
   sourceBankQuestionId?: string; // identifies the bank original and authorizes its topics on a new copy

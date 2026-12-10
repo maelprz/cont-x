@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, FileText, Plus, Search, Trash2, Users } from "lucide-react";
 import { TeacherHeader } from "../../components/layout/teacherHeader";
 import { ExamSubjectFilter } from "../../components/examLibrary/examSubjectFilter";
+import { ExamDescription } from "../../components/examLibrary/examDescription";
 import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { Pagination } from "../../components/shared/pagination";
 import { usePagination } from "../../hooks/usePagination";
@@ -278,7 +279,7 @@ export function ExamLibraryScreen() {
                       <StatusBadge status={selectedExam.status} subtle />
                     </div>
                   </div>
-                  {selectedExam.description && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-600">{selectedExam.description}</p>}
+                  {selectedExam.description && <ExamDescription key={selectedExam.id} description={selectedExam.description} />}
                   <dl className="mt-5 grid gap-3 text-sm text-stone-700 sm:grid-cols-2">
                     <div className="flex items-center gap-2">
                       <FileText size={16} aria-hidden="true" />

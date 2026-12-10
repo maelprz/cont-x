@@ -1,281 +1,109 @@
-import {
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Award,
-  Lock,
-  LayoutDashboard,
-} from "lucide-react"; // pre-made icon components
-import { useRouterLogic } from "../../router/routerLogic"; // store controlling which screen is active
-import { useExamSessionStore } from "../../stores/useExamSessionStore"; // real sessionId, set either right after finishing or from clicking a history row
-import type {
-  ExamResultScreenProps,
-  ResultMetric,
-} from "./examResultScreen.types"; // this screen's props contract
-import { AppHeader } from "../../components/layout/appHeader"; // shared header bar component
-import { useExamResultDetails } from "../../hooks/useExamResultDetails"; // loads the score, duration and pass mark
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Lock, XCircle } from "lucide-react";
+import { AppHeader } from "../../components/layout/appHeader";
+import { useExamResultDetails } from "../../hooks/useExamResultDetails";
+import { useRouterLogic } from "../../router/routerLogic";
+import { useExamSessionStore } from "../../stores/useExamSessionStore";
+import type { ExamResultScreenProps, ResultMetric } from "./examResultScreen.types";
 
-// ---------------------------------------------------------------------------
-// Sub-component — small metric card, same role as DetailCard in examConfirmation
-// ---------------------------------------------------------------------------
+function formatDuration(seconds: number): string {
+  const value = Math.max(0, Math.floor(seconds));
+  return [Math.floor(value / 3600), Math.floor(value % 3600 / 60), value % 60]
+    .map(part => String(part).padStart(2, "0")).join(":");
+}
 
-function MetricCard({
-  label,
-  value,
-  subtext,
-  icon,
-}: ResultMetric & { icon: React.ReactNode }) {
-  return (
-    <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-5 flex-1 min-w-[180px]">
-      <div className="flex items-center gap-2 mb-3">
-        {icon}
-        <span className="font-[var(--font-label)] text-[11px] uppercase tracking-wide text-[var(--text-secondary)]">
-          {label}
-        </span>
-      </div>
-      <p className="text-[var(--text-primary)] text-2xl font-semibold mb-1">
-        {value}
-      </p>
-      <p className="text-xs text-[var(--text-secondary)] whitespace-pre-line">
-        {subtext}
-      </p>
+export function ExamResultScreen({ examTitle, courseCode, completedDate, sessionId, passed,
+  finalScore, maxScore, metrics, onReturnToDashboard }: ExamResultScreenProps) {
+  const navigateTo = useRouterLogic(state => state.navigateTo);
+  const origin = useRouterLogic(state => state.reviewOrigin);
+  const storedSessionId = useExamSessionStore(state => state.sessionId);
+  const id = sessionId ?? storedSessionId;
+  const { details, isLoading, error, retry } = useExamResultDetails(id);
+  const returnToHistory = () => {
+    if (origin === "dashboard") onReturnToDashboard?.();
+    navigateTo(origin);
+  };
+  const returnButton = <button type="button" onClick={returnToHistory} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-700 hover:bg-stone-200 focus-visible:outline-2 focus-visible:outline-blue-800">
+    <ArrowLeft size={16} aria-hidden="true" />{origin === "archive" ? "Archive" : "Dashboard"}
+  </button>;
+
+  if (isLoading || error || !details) return (
+    <div className="flex h-screen flex-col bg-[var(--bg-app)] text-stone-900 [&>header]:shrink-0">
+      <AppHeader showSessionBadge={false} />
+      <main className="mx-auto w-full max-w-3xl p-5 sm:p-8">
+        {returnButton}
+        <div className="mt-8 rounded-xl border border-stone-200 bg-white p-6" role={error ? "alert" : "status"}>
+          <p>{isLoading ? "Loading exam result…" : error ?? "Choose a completed exam from Dashboard or Archive."}</p>
+          {error && <button type="button" onClick={retry} className="mt-4 rounded-lg border border-stone-300 px-4 py-2 text-sm">Retry result</button>}
+        </div>
+      </main>
     </div>
   );
-}
 
-// Formats seconds as HH:MM:SS, matching the existing timer display style.
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-// ---------------------------------------------------------------------------
-// Main screen
-// ---------------------------------------------------------------------------
-
-export function ExamResultScreen({
-  examTitle,
-  courseCode,
-  completedDate,
-  sessionId,
-  passed,
-  finalScore,
-  maxScore,
-  metrics,
-  onReturnToDashboard,
-}: ExamResultScreenProps) {
-  const navigateTo = useRouterLogic((state) => state.navigateTo);
-
-  const storeSessionId = useExamSessionStore((state) => state.sessionId); // set either right after finishing, or by clicking a history row
-  const idToUse = sessionId ?? storeSessionId; // prop override wins, otherwise the real store value
-
-  // Fetches every real value this screen needs, in one call, keyed by
-  // whichever session id is active — works the same whether the student
-  // just finished the exam or clicked an old row in Archive
-  const { details, isLoading, error } = useExamResultDetails(idToUse);
-
-  // returns to dashboard — calls optional prop callback first, then switches screen
-  function handleReturnToDashboard() {
-    onReturnToDashboard?.();
-    navigateTo("dashboard");
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-col h-screen items-center justify-center bg-[var(--bg-app)] text-[var(--text-primary)]">
-        Loading exam result...
-      </div>
-    );
-  }
-
-  if (error || !details) {
-    return (
-      <div className="flex flex-col h-screen items-center justify-center bg-[var(--bg-app)] text-[var(--text-primary)]">
-        {error ?? "No exam result found."}
-      </div>
-    );
-  }
-
-  // Prop overrides win, otherwise the real fetched value.
-  const displayExamTitle = examTitle ?? details.examTitle;
-  const displayCourseCode = courseCode ?? details.examCode;
-  const displaySessionId = idToUse ?? "—";
-  // Real submitted_at as a readable date and time, e.g. "Friday 6 November 2026, 2:50 PM".
-  const completedAt = details.submittedAt
-    ? new Date(details.submittedAt)
-    : new Date(); // falls back to now only if submitted_at is somehow missing
-  const displayCompletedDate =
-    completedDate ??
-    `${completedAt.toLocaleDateString("en-GB", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })}, ${completedAt.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    })}`;
-
-  // Real elapsed time: submitted_at minus joined_at, capped at the allotted duration.
-  const allocationSeconds = details.durationMinutes * 60;
-  const rawElapsed = details.submittedAt
-    ? Math.floor(
-        (new Date(details.submittedAt).getTime() -
-          new Date(details.joinedAt).getTime()) /
-          1000,
-      )
-    : 0;
-  const timeTakenSeconds = Math.max(Math.min(rawElapsed, allocationSeconds), 0);
-
-  // Answer review follows the teacher's "Allow review" setting for this class exam (off by default).
-  const reviewPermitted = details.allowReview;
-
+  const score = finalScore ?? details.finalScore;
+  const maximum = maxScore ?? details.maxScore;
+  const percentage = maximum > 0 ? score / maximum * 100 : 0;
+  const hasPassMark = details.passMark > 0;
+  const didPass = passed ?? (maximum > 0 && percentage >= details.passMark);
+  const completed = details.submittedAt ? new Date(details.submittedAt) : null;
+  const dateLabel = completedDate ?? (completed && Number.isFinite(completed.getTime())
+    ? completed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Submission time unavailable");
+  const elapsed = details.submittedAt ? (Date.parse(details.submittedAt) - Date.parse(details.joinedAt)) / 1000 : 0;
+  const timeTaken = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
   const displayMetrics: ResultMetric[] = metrics ?? [
-    {
-      label: "Time Taken",
-      value: formatDuration(timeTakenSeconds),
-      subtext: `Completed on ${displayCompletedDate}\nAllocation: ${formatDuration(allocationSeconds)} max`, // completed on sits right under the time
-    },
-    {
-      label: "Total Score",
-      value: `${details.correctCount}/${details.totalQuestions} Correct`,
-      subtext: `Total Points: ${details.maxScore}`,
-    },
-    {
-      label: "Review",
-      value: reviewPermitted ? "Permitted" : "Not permitted",
-      subtext: reviewPermitted
-        ? "Open View Answers from Dashboard or Archive."
-        : "Your teacher has not allowed answer review for this exam.",
-    },
+    { label: "Questions earning points", value: `${details.correctCount} of ${details.totalQuestions}`, subtext: "Includes questions with partial credit" },
+    { label: "Time taken", value: formatDuration(timeTaken), subtext: `${details.durationMinutes} minutes allotted${details.overtimeSeconds > 0 ? ` · ${formatDuration(details.overtimeSeconds)} overtime` : ""}` },
   ];
 
-  const displayFinalScore = finalScore ?? details.finalScore; // includes any teacher adjustment
-  const displayMaxScore = maxScore ?? details.maxScore;
-  const displayPercent =
-    displayMaxScore > 0
-      ? Math.round((displayFinalScore / displayMaxScore) * 100)
-      : 0; // score as a percent, 0 if the exam has no points
-
-  // Real pass/fail: percentage of adjusted points earned vs. the exam's pass_mark.
-  const displayPassed =
-    passed ??
-    (details.maxScore > 0 &&
-      (details.finalScore / details.maxScore) * 100 >= details.passMark);
-
   return (
-    // flex flex-col: stacks header, summary heading, and cards vertically
-    <div className="flex flex-col h-screen overflow-y-auto bg-[var(--bg-app)] text-[var(--text-primary)]">
+    <div className="flex h-screen flex-col overflow-y-auto bg-[var(--bg-app)] text-stone-900 [&>header]:shrink-0">
       <AppHeader showSessionBadge={false} />
-
-      {/* "Exam Summary" hero with pass/fail badge */}
-      <div className="flex items-start justify-between gap-4 px-8 pt-8">
-        <div>
-          <h1 className="font-[var(--font-headline)] text-[var(--text-primary)] text-2xl mb-2">
-            {displayExamTitle}
-          </h1>
-          <p className="font-[var(--font-label)] text-xs uppercase tracking-wide text-[var(--text-secondary)]">
-            {displayCourseCode} &middot; Session ID: {displaySessionId}
-          </p>
+      <main className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 sm:px-8 sm:pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium uppercase tracking-widest text-stone-500">Completed assessment</p>
+          {returnButton}
         </div>
-
-        <span
-          className={`flex items-center gap-1.5 font-[var(--font-label)] text-[11px] uppercase tracking-wide rounded-full px-3 py-1.5 whitespace-nowrap ${
-            displayPassed
-              ? "bg-[var(--accent-green)]/15 text-[var(--accent-green)]"
-              : "bg-[rgba(239,68,68,0.15)] text-[#ef4444]"
-          }`}
-        >
-          {displayPassed ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
-          {displayPassed ? "Pass" : "Fail"}
-        </span>
-      </div>
-
-      <main className="flex flex-col gap-8 px-8 pb-12 pt-8">
-        {/* ── Score card ── */}
-        <section className="bg-gradient-to-br from-[var(--bg-card)] to-[var(--bg-app)] border border-[var(--accent-blue)]/40 shadow-[0_8px_32px_rgba(0,0,0,0.35)] rounded-2xl p-7 flex flex-col gap-5">
-          <div className="flex items-center gap-2">
-            <Award size={16} className="text-[var(--text-secondary)]" />
-            <span className="font-[var(--font-label)] text-[11px] uppercase tracking-wide text-[var(--text-secondary)]">
-              Final Assessment Score
-            </span>
-          </div>
-
-          <div>
-            <span className="text-[var(--text-primary)] text-5xl font-bold">
-              {displayFinalScore}
-            </span>
-            <span className="text-[var(--text-secondary)] text-lg ml-1">
-              /{displayMaxScore}
-            </span>
-          </div>
-
-          {/* Score bar, the thin tick marks the pass mark */}
-          <div className="flex flex-col gap-2">
-            <div className="relative h-2 w-full rounded-full bg-[var(--border-subtle)]">
-              <div
-                className={`h-full rounded-full ${displayPassed ? "bg-[var(--accent-green)]" : "bg-[#ef4444]"}`}
-                style={{ width: `${Math.min(displayPercent, 100)}%` }}
-              />
-              {details.passMark > 0 && (
-                <span
-                  className="absolute top-[-3px] h-[14px] w-[2px] bg-[var(--text-primary)]"
-                  style={{ left: `${Math.min(details.passMark, 100)}%` }}
-                />
-              )}
-            </div>
-            <p className="font-[var(--font-label)] text-xs uppercase tracking-wide text-[var(--text-secondary)]">
-              {displayPercent}% &middot;{" "}
-              {details.passMark > 0
-                ? `Pass mark ${details.passMark}%`
-                : "No minimum pass mark"}
-            </p>
-
-            {/* NEW: explains a manual change so the total matches the teacher's decision */}
-            {details.scoreAdjustment !== 0 && (
-              <p className="text-xs text-[var(--text-secondary)]">
-                {details.scoreAdjustment > 0 ? "+" : ""}
-                {details.scoreAdjustment} pts adjusted by your teacher
-                {details.adjustmentReason
-                  ? `: ${details.adjustmentReason}`
-                  : "."}
-              </p>
-            )}
+        <div className="mt-6 text-center">
+          <span className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${!hasPassMark || didPass ? "bg-[#e9eee3] text-[#36542b]" : "bg-red-50 text-red-800"}`}>
+            {!hasPassMark || didPass ? <CheckCircle2 size={15} aria-hidden="true" /> : <XCircle size={15} aria-hidden="true" />}
+            {!hasPassMark ? "Completed" : didPass ? "Passed" : "Not passed"}
+          </span>
+          <h1 className="mt-3 break-words text-2xl font-semibold">{examTitle ?? details.examTitle}</h1>
+          <p className="mt-2 break-words text-sm text-stone-500">{courseCode ?? details.examCode} · {dateLabel}</p>
+        </div>
+        <section aria-label="Final score" className="mx-auto mt-6 max-w-lg rounded-xl border border-stone-200 bg-white p-6 text-center sm:p-8">
+          <h2 className="text-xs font-medium uppercase tracking-widest text-stone-500">Final score</h2>
+          <p className="mt-3"><strong className="text-5xl font-semibold tracking-tight">{score}</strong><span className="ml-2 text-base text-stone-500">/ {maximum} points</span></p>
+          <p className="mt-3 text-sm text-stone-600">{Math.round(percentage)}% · {hasPassMark ? `Pass mark ${details.passMark}%` : "No minimum pass mark"}</p>
+          <div role="meter" aria-label="Final score percentage" aria-valuemin={0} aria-valuemax={100}
+            aria-valuenow={Math.max(0, Math.min(100, percentage))} aria-valuetext={`${score} of ${maximum} points`}
+            className="mt-5 h-2 overflow-hidden rounded-full bg-stone-100">
+            <div className={`h-full rounded-full ${!hasPassMark || didPass ? "bg-[#465a3b]" : "bg-red-700"}`} style={{ width: `${Math.max(0, Math.min(100, percentage))}%` }} />
           </div>
         </section>
-
-        {details.overtimeSeconds > 0 && <p className="text-sm">Overtime used: {formatDuration(details.overtimeSeconds)}. One fixed deduction: {details.overtimeDeduction} points.</p>}
-        {/* ── Metric cards row ── */}
-        <section className="flex gap-5 flex-wrap">
-          {displayMetrics.map((metric) => (
-            <MetricCard
-              key={metric.label}
-              {...metric}
-              icon={
-                metric.label === "Time Taken" ? (
-                  <Clock size={14} className="text-[var(--text-secondary)]" />
-                ) : metric.label === "Review" ? (
-                  <Lock size={14} className="text-[var(--text-secondary)]" />
-                ) : (
-                  <Award size={14} className="text-[var(--text-secondary)]" />
-                )
-              }
-            />
-          ))}
-        </section>
-
-        {/* ── Return to dashboard ── */}
-        <div className="flex justify-center pt-2">
-          <button
-            type="button"
-            onClick={handleReturnToDashboard}
-            className="flex items-center gap-1.5 bg-[var(--bg-sidebar)] border border-[var(--border-primary)] text-[var(--text-inverted)] rounded-lg px-5 py-2.5 text-sm font-medium hover:scale-[1.05] transition-colors duration-200"
-          >
-            <LayoutDashboard size={15} />
-            Return to Dashboard
-          </button>
+        <dl className="mx-auto my-7 grid max-w-lg grid-cols-1 gap-6 text-center sm:grid-cols-2">
+          {displayMetrics.map(metric => <div key={metric.label} className="min-w-0">
+            <dt className="text-xs text-stone-500">{metric.label}</dt>
+            <dd className="mt-1 break-words text-lg font-semibold">{metric.value}</dd>
+            <dd className="mt-1 whitespace-pre-line text-xs text-stone-500">{metric.subtext}</dd>
+          </div>)}
+        </dl>
+        <details className="border-y border-stone-200 py-1">
+          <summary className="cursor-pointer py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-blue-800">Score details</summary>
+          <dl className="space-y-3 pb-4 text-sm">
+            <div className="flex justify-between gap-4"><dt>Graded score after deductions</dt><dd className="shrink-0 tabular-nums">{details.totalScore} pts</dd></div>
+            <div className="flex justify-between gap-4"><dt>Teacher adjustment</dt><dd className="shrink-0 tabular-nums">{details.scoreAdjustment > 0 ? "+" : ""}{details.scoreAdjustment} pts</dd></div>
+            {details.adjustmentReason && <div><dt className="text-xs font-medium text-stone-500">Adjustment reason</dt><dd className="mt-1 whitespace-pre-wrap break-words">{details.adjustmentReason}</dd></div>}
+            {details.overtimeSeconds > 0 && <div className="flex justify-between gap-4"><dt className="flex items-start gap-2"><Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Overtime deduction (included in graded score)</dt><dd className="shrink-0 tabular-nums">{details.overtimeDeduction} pts</dd></div>}
+            <div className="flex justify-between gap-4 border-t border-stone-200 pt-3 font-semibold"><dt>Final score</dt><dd className="shrink-0 tabular-nums">{score} / {maximum}</dd></div>
+          </dl>
+        </details>
+        <div className="mt-7 flex flex-col items-center gap-3 text-center">
+          {details.allowReview ? <button type="button" onClick={() => {
+            if (id && id !== useExamSessionStore.getState().sessionId) useExamSessionStore.getState().setSessionId(id);
+            navigateTo("examReview");
+          }} className="flex items-center justify-center gap-2 rounded-lg bg-[#101828] px-5 py-3 text-sm font-semibold text-white hover:bg-[#25334a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800">
+            Start answer review <ArrowRight size={16} aria-hidden="true" />
+          </button> : <p className="flex items-start justify-center gap-2 text-sm text-stone-600"><Lock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Your teacher has not enabled answer review for this exam.</p>}
         </div>
       </main>
     </div>

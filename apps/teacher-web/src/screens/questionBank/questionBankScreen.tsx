@@ -6,6 +6,7 @@ import { TeacherHeader } from "../../components/layout/teacherHeader";
 import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { ExamBuilderEditorPanel } from "../../components/examBuilder/examBuilderEditorPanel";
 import { UnsavedChangesPrompt } from "../../components/examBuilder/unsavedChangesPrompt";
+import { QuestionContent } from "../../components/shared/questionContent";
 import { ExamConfirmDialog, examField, examPrimary, examSecondary } from "../../components/examLibrary/examDialog";
 import { BankSharing } from "../../components/questionBank/bankVisibilitySelector";
 import { NewQuestionModal } from "../../components/questionBank/newQuestionModal";
@@ -97,7 +98,11 @@ export function QuestionBankScreen() {
     return () => setResetHandler(null);
   }, [hasUnsavedChanges, setResetHandler, setSelectedSubjectId, setEditingQuestionId]);
 
-  useEffect(() => () => { openRequest.current += 1; }, []);
+  useEffect(() => () => {
+    openRequest.current += 1;
+    // Retain refresh restoration, but forget the editor after actual page navigation.
+    if (useRouterLogic.getState().currentScreen !== "questionBank") setEditingQuestionId(null);
+  }, [setEditingQuestionId]);
 
   const topicOptions = [...new Map(questions.flatMap((question) => question.topics).map((topic) => [topic.id, topic])).values()]
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -169,6 +174,7 @@ export function QuestionBankScreen() {
   }
 
   function returnToBank() {
+    setEditingQuestionId(null);
     setEditingQuestion(null);
     requestAnimationFrame(() => bankHeading.current?.focus());
   }
@@ -333,7 +339,7 @@ export function QuestionBankScreen() {
                           </button>
                         ) : <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-xs text-stone-700">Shared</span>}
                       </div>
-                      {selectedQuestion.prompt && <p className="wrap-anywhere text-sm leading-relaxed whitespace-pre-wrap">{selectedQuestion.prompt}</p>}
+                      {selectedQuestion.prompt && <QuestionContent value={selectedQuestion.prompt} />}
                       <div className="space-y-2 border-t border-[var(--color-base-300)] pt-3">
                         <h3 className="text-sm font-semibold">Topics</h3>
                         <div className="flex flex-wrap gap-1">

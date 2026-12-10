@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { HTMLAttributes, PointerEvent as ReactPointerEvent } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor/editor.api.js';
 import 'monaco-editor/languages/definitions/cpp/register.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker&inline';
-import { CircleX, Terminal, LoaderCircle } from 'lucide-react';
+import { CircleX, Copy, ClipboardPaste, Terminal, LoaderCircle } from 'lucide-react';
 import type { RunOutcome } from '../../services/codeExecutionService';
 
 globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
@@ -23,6 +23,10 @@ interface CodeEditorProps {
   runError?: string | null;              // NEW — network/DB error, separate from a compile error
   panelHeight?: number;                  // output panel height in px, kept by the parent so it survives question changes
   onPanelHeightChange?: (height: number) => void; // fires while the student drags the resize handle
+  checkPenaltyPerAttempt?: number;
+  copiedCode?: string;
+  onCopyCode?: (text: string) => void;
+  readOnly?: boolean;
 }
 
 // Output panel size limits, in pixels.
@@ -63,6 +67,7 @@ function OutputPanel({
   height,
   resizeHandleProps,
   onResetHeight,
+  checkPenaltyPerAttempt,
 }: {
   onRunTests?: () => void;
   onRunCode?: () => void;
@@ -73,7 +78,9 @@ function OutputPanel({
   height: number; // height of the results area in px
   resizeHandleProps: HTMLAttributes<HTMLDivElement>; // pointer handlers that make the handle draggable
   onResetHeight: () => void; // double-click on the handle puts the height back to the default
+  checkPenaltyPerAttempt: number;
 }) {
+  const helpId = useId();
   const activeResult = codeResult ?? testsResult;
   const activeLabel = codeResult ? 'Run Code Result' : testsResult ? 'Run Tests Result' : null;
 
@@ -89,15 +96,20 @@ function OutputPanel({
           <span className="h-[2px] w-8 rounded-full bg-stone-400 opacity-40 group-hover:opacity-100 transition-opacity duration-150" />
         </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-y border-stone-200 bg-[#f8f8f8] px-4 py-1.5">
-        <button type="button" onClick={onRunTests} disabled={isRunning}
+        <button type="button" onClick={onRunTests} disabled={isRunning} aria-describedby={helpId}
           className="cursor-pointer rounded-lg border border-[var(--border-primary)] bg-transparent px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[#465a3b] disabled:cursor-not-allowed disabled:opacity-50">
           Run Tests
         </button>
-        <button type="button" onClick={onRunCode} disabled={isRunning}
+        <button type="button" onClick={onRunCode} disabled={isRunning} aria-describedby={helpId}
           className="cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[image:var(--button-gradient)] px-2.5 py-1 text-xs font-semibold text-[var(--button-gradient-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#465a3b] disabled:cursor-not-allowed disabled:opacity-50">
           Run Code
         </button>
-        <p className="basis-full text-xs text-stone-500">Run Tests shows visible cases. Run Code shows results for all cases, including hidden cases.</p>
+        <div id={helpId} className="basis-full space-y-1 text-xs leading-relaxed text-stone-600">
+          <p><strong>Run Tests:</strong> visible cases only. No penalty.</p>
+          <p><strong>Run Code:</strong> all cases, including hidden cases. {checkPenaltyPerAttempt > 0
+            ? <>Each compiled check that does not pass all cases deducts <strong>{checkPenaltyPerAttempt} {checkPenaltyPerAttempt === 1 ? 'point' : 'points'}</strong> from this question, down to zero. Compilation errors have no penalty.</>
+            : 'No code-check penalty (0 points) is set for this question.'}</p>
+        </div>
       </div>
 
       <div
@@ -168,6 +180,10 @@ export function CodeEditor({
   runError,
   panelHeight,
   onPanelHeightChange,
+  checkPenaltyPerAttempt = 0,
+  copiedCode = '',
+  onCopyCode,
+  readOnly = false,
 }: CodeEditorProps) {
   // Output panel height: the parent owns it when it passes panelHeight, otherwise it is kept here.
   const [localPanelHeight, setLocalPanelHeight] = useState(DEFAULT_PANEL_HEIGHT);
@@ -175,6 +191,32 @@ export function CodeEditor({
   const setHeight = onPanelHeightChange ?? setLocalPanelHeight; // where a new height goes
   const containerRef = useRef<HTMLDivElement>(null); // the editor column, used to cap the panel height
   const dragRef = useRef<{ startY: number; startHeight: number } | null>(null); // only set while dragging
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const selectionListener = useRef<monaco.IDisposable | null>(null);
+  const [hasSelection, setHasSelection] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
+  const [clipboardStatus, setClipboardStatus] = useState('');
+  useEffect(() => () => selectionListener.current?.dispose(), []);
+
+  const copySelection = () => {
+    const editor = editorRef.current;
+    const selection = editor?.getSelection();
+    const model = editor?.getModel();
+    if (!selection || selection.isEmpty() || !model) return;
+    onCopyCode?.(model.getValueInRange(selection));
+    setClipboardStatus('Selection copied. Use Paste to insert it in your code.');
+    editor?.focus();
+  };
+  const pasteSelection = () => {
+    const editor = editorRef.current;
+    const selection = editor?.getSelection();
+    if (!editor || !selection || !copiedCode || readOnly) return;
+    editor.pushUndoStop();
+    const applied = editor.executeEdits('exam-paste', [{ range: selection, text: copiedCode, forceMoveMarkers: true }]);
+    editor.pushUndoStop();
+    editor.focus();
+    setClipboardStatus(applied ? 'Copied code pasted.' : 'Could not paste code. Try again.');
+  };
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault(); // no text selection while dragging
@@ -206,10 +248,21 @@ export function CodeEditor({
   };
 
   return (
-    <div ref={containerRef} className="flex min-h-0 h-full flex-col bg-white text-stone-900">
+    <div ref={containerRef} onCopyCapture={event => { event.preventDefault(); event.stopPropagation(); }}
+      onCutCapture={event => { event.preventDefault(); event.stopPropagation(); }}
+      onPasteCapture={event => { event.preventDefault(); event.stopPropagation(); }}
+      className="flex min-h-0 h-full flex-col bg-white text-stone-900">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-[#f8f8f8] px-4 py-3">
         <h3 className="text-sm font-semibold text-stone-900">Your answer</h3>
-        <span className="rounded border border-stone-200 bg-white px-2 py-0.5 font-mono text-xs text-stone-600">{language}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onMouseDown={event => event.preventDefault()} onClick={copySelection} disabled={!hasSelection || !onCopyCode || readOnly}
+            className="flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700 disabled:opacity-40"><Copy size={14} aria-hidden="true" />Copy</button>
+          <button type="button" onMouseDown={event => event.preventDefault()} onClick={pasteSelection} disabled={!editorReady || !copiedCode || readOnly}
+            className="flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-700 disabled:opacity-40"><ClipboardPaste size={14} aria-hidden="true" />Paste</button>
+          <span className="rounded border border-stone-200 bg-white px-2 py-0.5 font-mono text-xs text-stone-600">{language}</span>
+        </div>
+        <p className="basis-full text-xs text-stone-500">Select code, then use Copy and Paste to reuse it within this exam. Clipboard shortcuts are disabled.</p>
+        <p role="status" className="sr-only">{clipboardStatus}</p>
       </div>
 
       {/* Monaco editor fills remaining space */}
@@ -220,7 +273,15 @@ export function CodeEditor({
           value={code}
           onChange={handleChange}
           theme="light"
+          onMount={editor => {
+            editorRef.current = editor;
+            setEditorReady(true);
+            selectionListener.current?.dispose();
+            selectionListener.current = editor.onDidChangeCursorSelection(event => setHasSelection(!event.selection.isEmpty()));
+          }}
           options={{
+            readOnly,
+            contextmenu: false,
             fontSize: 13,
             fontFamily: 'monospace',
             minimap: { enabled: false },
@@ -235,6 +296,7 @@ export function CodeEditor({
       </div>
 
       <OutputPanel
+        checkPenaltyPerAttempt={checkPenaltyPerAttempt}
         onRunTests={onRunTests}
         onRunCode={onRunCode}
         isRunning={isRunning}

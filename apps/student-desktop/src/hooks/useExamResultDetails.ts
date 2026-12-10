@@ -9,9 +9,13 @@ export function useExamResultDetails(sessionId: string | undefined | null) {
   const [details, setDetails] = useState<ExamResultDetails | null>(null); // holds everything fetched for this session
   const [isLoading, setIsLoading] = useState(true); // starts true, since a fetch begins immediately
   const [error, setError] = useState<string | null>(null); // holds a message to show the student
+  const [loadedSessionId, setLoadedSessionId] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!sessionId) {
+      setDetails(null);
+      setError(null);
       setIsLoading(false); // nothing to fetch, so stop showing a loading state
       return;
     }
@@ -21,6 +25,7 @@ export function useExamResultDetails(sessionId: string | undefined | null) {
     async function loadDetails() {
       setIsLoading(true); // show a loading state while we fetch
       setError(null); // clear any previous error before trying again
+      setDetails(null);
 
       try {
         const result = await getExamResultDetails(sessionId!); // real fetch for this session
@@ -32,7 +37,7 @@ export function useExamResultDetails(sessionId: string | undefined | null) {
           ); // readable fallback message
         }
       } finally {
-        if (isMounted) setIsLoading(false); // loading is done either way
+        if (isMounted) { setIsLoading(false); setLoadedSessionId(sessionId!); }
       }
     }
 
@@ -41,7 +46,9 @@ export function useExamResultDetails(sessionId: string | undefined | null) {
     return () => {
       isMounted = false; // this session id changed or the screen unmounted
     };
-  }, [sessionId]);
+  }, [sessionId, reload]);
 
-  return { details, isLoading, error }; // expose the fetched data + its state to the component
+  const current = loadedSessionId === sessionId;
+  return { details: current ? details : null, isLoading: Boolean(sessionId) && (!current || isLoading), error: current ? error : null,
+    retry: () => setReload(value => value + 1) };
 }
