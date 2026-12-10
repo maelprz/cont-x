@@ -2,6 +2,11 @@ import { safeTechnicalCode, technicalLogBatchSize, technicalLogFlushIntervalMs, 
 
 const maxPending = 1000;
 const retryAgeMs = 7 * 24 * 60 * 60 * 1000;
+const runtimeErrorNames = new Set(["TypeError", "ReferenceError", "RangeError", "SyntaxError", "SecurityError", "QuotaExceededError"]);
+
+function runtimeErrorCode(error: unknown, fallback: string): string {
+  return error instanceof Error && runtimeErrorNames.has(error.name) ? safeTechnicalCode(error.name) : fallback;
+}
 const dayMs = 24 * 60 * 60 * 1000;
 // Supabase buckets the daily anonymous budget at midnight in Asia/Manila (UTC+8).
 const budgetDayOffsetMs = 8 * 60 * 60 * 1000;
@@ -136,8 +141,9 @@ export function createBrowserTechnicalLogs(source: TechnicalSource, url: string,
         detail_code: safeTechnicalCode(`click_${action ?? element}`) });
     }, true);
     window.addEventListener("error", (event) => record({ kind: "error", operation: safeTechnicalCode(screen()),
-      detail_code: event instanceof ErrorEvent ? "uncaught_error" : "asset_load_error", outcome: "failure" }), true);
-    window.addEventListener("unhandledrejection", () => record({ kind: "error", operation: safeTechnicalCode(screen()), detail_code: "unhandled_rejection", outcome: "failure" }));
+      detail_code: event instanceof ErrorEvent ? runtimeErrorCode(event.error, "uncaught_error") : "asset_load_error", outcome: "failure" }), true);
+    window.addEventListener("unhandledrejection", (event) => record({ kind: "error", operation: safeTechnicalCode(screen()),
+      detail_code: runtimeErrorCode(event.reason, "unhandled_rejection"), outcome: "failure" }));
     window.addEventListener("offline", () => { record({ kind: "connectivity", operation: "went_offline" }); persist(); });
     window.addEventListener("online", () => { record({ kind: "connectivity", operation: "came_online" }); void flush(); });
     window.addEventListener("pagehide", () => { persist(); void flush(true); });

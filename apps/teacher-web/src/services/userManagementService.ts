@@ -10,6 +10,8 @@ export interface UserRecord {
   id_number: string;
   created_at: string;
   has_admin_grant: boolean;
+  is_disabled: boolean;
+  is_archived: boolean | null;
 }
 
 // shape of the data needed to create a new user account
@@ -51,19 +53,27 @@ export async function getAllUsers(): Promise<UserRecord[]> {
   const { data, error } = await supabase
     .from("users")
     .select("id, first_name, last_name, email, role, id_number, created_at")
+    .neq("role", "superadmin")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
 
-  const { data: grants, error: grantsError } = await supabase
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "admin");
+  const [{ data: grants, error: grantsError }, { data: disabled, error: disabledError }, archive] = await Promise.all([
+    supabase.from("user_roles").select("user_id").eq("role", "admin"),
+    supabase.rpc("get_disabled_accounts"),
+    supabase.rpc("get_archived_accounts"),
+  ]);
   if (grantsError) throw new Error(grantsError.message);
+  if (disabledError) throw new Error(disabledError.message);
+  if (archive.error && archive.error.code !== "PGRST202") throw new Error(archive.error.message);
 
   const grantedIds = new Set((grants ?? []).map((g) => g.user_id));
+  const disabledIds = new Set<string>(disabled ?? []);
+  const archivedIds = new Set<string>(archive.data ?? []);
   return (data ?? []).map((u) => ({
     ...u,
     has_admin_grant: grantedIds.has(u.id),
+    is_disabled: disabledIds.has(u.id),
+    is_archived: archive.error ? null : archivedIds.has(u.id),
   })) as UserRecord[];
 }
 
@@ -97,13 +107,20 @@ export async function updateUser(
   }
 }
 
-// calls the delete-user edge function, which checks rank on the server
-export async function deleteUser(userId: string): Promise<void> {
-  const { data, error } = await supabase.functions.invoke("delete-user", {
-    body: { userId },
+export async function setUserDisabled(userId: string, disabled: boolean): Promise<void> {
+  const { error } = await supabase.rpc("set_user_disabled", {
+    p_user_id: userId,
+    p_disabled: disabled,
   });
-  if (error) throw new Error(await readFunctionError(error));
-  if (data?.error) throw new Error(data.error);
+  if (error) throw new Error(error.message);
+}
+
+export async function setUserArchived(userId: string, archived: boolean): Promise<void> {
+  const { error } = await supabase.rpc("set_user_archived", {
+    p_user_id: userId,
+    p_archived: archived,
+  });
+  if (error) throw new Error(error.message);
 }
 
 // grants (true) or revokes (false) the admin role for a teacher

@@ -1,4 +1,5 @@
 import { supabase, technicalLogs } from './supabaseClient';
+import { httpFailureCode, requestFailureCode } from '../../../../packages/shared/technicalEvents';
 
 const COMPILER_SERVER_URL =
   import.meta.env.VITE_COMPILER_SERVER_URL?.replace(/\/+$/, "") ||
@@ -35,10 +36,11 @@ export async function validateTestCase(
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(request), // the test case data as JSON text
   }).catch((error: unknown) => {
-    technicalLogs.record({ kind: "request", operation: "compiler_validation", outcome: "failure", detail_code: "network_error", duration_ms: Date.now() - started });
+    technicalLogs.record({ kind: "request", operation: "compiler_validation", outcome: "failure", detail_code: requestFailureCode(error), duration_ms: Date.now() - started });
     throw error;
   });
-  technicalLogs.record({ kind: "request", operation: "compiler_validation", outcome: response.ok ? "success" : "failure", status: response.status, duration_ms: Date.now() - started });
+  technicalLogs.record({ kind: "request", operation: "compiler_validation", outcome: response.ok ? "success" : "failure", status: response.status,
+    ...(response.ok ? {} : { detail_code: httpFailureCode(response.status) }), duration_ms: Date.now() - started });
 
   if (!response.ok) {
     // Something about the request itself was rejected by the server.

@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
 export function TeacherSelect<T extends string | null>({ options, value, onChange, label, id, placeholder = "Select an option", className = "", disabled = false }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; labelClassName?: string }[];
   value: T;
   onChange: (value: T) => void;
   label: string;
@@ -101,7 +101,7 @@ export function TeacherSelect<T extends string | null>({ options, value, onChang
           <div key={option.value} role="option" aria-selected={index === selectedIndex} tabIndex={-1} title={option.label}
             className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 outline-none hover:bg-stone-100 focus:bg-stone-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#465a3b] aria-selected:bg-[#e9eee3] aria-selected:font-semibold"
             onClick={() => select(index)} onKeyDown={(event) => handleOptionKey(event, index)}>
-            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+            <span className={`min-w-0 flex-1 truncate ${option.labelClassName ?? ""}`}>{option.label}</span>
             {index === selectedIndex && <Check size={16} aria-hidden="true" className="shrink-0 text-[#465a3b]" />}
           </div>
         ))}
