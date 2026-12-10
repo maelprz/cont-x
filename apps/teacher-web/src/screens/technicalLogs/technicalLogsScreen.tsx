@@ -10,6 +10,11 @@ const sources = {
   teacher_web: "Teacher Web", student_desktop: "Student Desktop",
   electron_main: "Electron Main", compiler_server: "Compiler Server",
 };
+const compilerSources = {
+  ...sources,
+  electron_main: "Student Desktop (Local Compiler)",
+  compiler_server: "Teacher Web (Test Case Validation)",
+};
 const kinds = {
   click: "Clicks", navigation: "Navigation", request: "Requests", auth: "Authentication",
   lifecycle: "Processes", connectivity: "Connectivity", sync: "Offline Sync", lockdown: "Lockdown",
@@ -36,6 +41,29 @@ function options(labels: Record<string, string>) {
 
 function describe(code: string) {
   return code.replace(/_/g, " ");
+}
+
+const detailLabels: Readonly<Record<string, string>> = {
+  offline: "Device offline",
+  network_error: "Could not reach the service",
+  cancelled: "Request cancelled",
+  timeout: "Request timed out",
+  rate_limited: "Too many requests",
+  authentication_required: "Sign-in or a valid session is required",
+  permission_denied: "Access denied",
+  auth_user_banned: "Account disabled",
+  auth_session_expired: "Sign-in session expired",
+  auth_session_not_found: "Sign-in session no longer exists",
+  auth_invalid_credentials: "Invalid sign-in credentials",
+  db_42501: "Database permission denied",
+  db_23505: "Duplicate record",
+  db_23503: "Related database record is missing or still in use",
+  db_57014: "Database query cancelled or timed out",
+  db_pgrst116: "Database returned zero or multiple rows where one was expected",
+};
+
+function describeDetail(code: string) {
+  return detailLabels[code] ?? (code.startsWith("db_") ? `Database error ${code.slice(3).toUpperCase()}` : describe(code));
 }
 
 export function TechnicalLogsScreen() {
@@ -94,7 +122,7 @@ export function TechnicalLogsScreen() {
 
           <div className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             <TeacherSelect label="Time range" value={hours} options={options(ranges)} onChange={(value) => { setHours(value); setCursors([null]); }} />
-            <TeacherSelect label="Source" value={source} options={[{ value: null, label: "All sources" }, ...options(sources)]}
+            <TeacherSelect label="Source" value={source} options={[{ value: null, label: "All sources" }, ...options(kind === "compiler" ? compilerSources : sources)]}
               onChange={(value) => { setSource(value); setCursors([null]); }} />
             <TeacherSelect label="Event" value={kind} options={[{ value: null, label: "All events" }, ...options(kinds)]}
               onChange={(value) => { setKind(value); setCursors([null]); }} />
@@ -118,13 +146,13 @@ export function TechnicalLogsScreen() {
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums" title={`Received ${dateTime.format(new Date(row.received_at))}`}>
                         {dateTime.format(new Date(row.occurred_at))}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">{sources[row.source]}</td>
+                      <td className="px-4 py-3">{(row.kind === "compiler" ? compilerSources : sources)[row.source]}</td>
                       <td className="px-4 py-3"><p className="font-medium capitalize">{describe(row.operation)}</p><p className="text-xs opacity-60">{kinds[row.kind]}</p></td>
                       <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-medium ${row.outcome === "failure"
                         ? "bg-[var(--color-error)]/15 text-[var(--color-error)]"
                         : "bg-[var(--color-base-200)]"}`}>{outcomes[row.outcome]}</span></td>
-                      <td className="px-4 py-3 tabular-nums">{[
-                        row.detail_code && describe(row.detail_code), row.status && `HTTP ${row.status}`,
+                      <td className="px-4 py-3 tabular-nums" title={row.detail_code ?? undefined}>{[
+                        row.detail_code && describeDetail(row.detail_code), row.status && `HTTP ${row.status}`,
                         row.duration_ms !== null && `${row.duration_ms} ms`,
                       ].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="px-4 py-3 text-xs"><p title={row.actor_id ?? undefined}>{row.actor_id ? `${row.actor_id.slice(0, 8)}…` : "Anonymous"}</p>

@@ -3,7 +3,8 @@ import {
   getAllUsers,
   createUser,
   updateUser,
-  deleteUser,
+  setUserDisabled,
+  setUserArchived,
   setUserAdmin,
   resetUserPassword,
   createUsersBulk,
@@ -24,7 +25,8 @@ interface UseUserManagementReturn {
   refetch: () => Promise<void>;
   createNewUser: (payload: CreateUserPayload) => Promise<void>;
   editUser: (userId: string, payload: UpdateUserPayload) => Promise<void>;
-  removeUser: (userId: string) => Promise<void>;
+  changeAccountAccess: (userId: string, disabled: boolean) => Promise<void>;
+  changeAccountArchive: (userId: string, archived: boolean) => Promise<void>;
   changeAdminRole: (userId: string, grant: boolean) => Promise<void>;
   resetPassword: (userId: string) => Promise<void>; 
   createNewUsersBulk: (
@@ -140,25 +142,13 @@ export function useUserManagement(): UseUserManagementReturn {
     await refetch();
   }
 
-  // deletes a user, logs the action, then refreshes the list
-  async function removeUser(userId: string): Promise<void> {
-    const existingUser = users.find((u) => u.id === userId);
+  async function changeAccountAccess(userId: string, disabled: boolean): Promise<void> {
+    await setUserDisabled(userId, disabled);
+    await refetch();
+  }
 
-    await deleteUser(userId);
-
-    const admin = await getCurrentUser();
-    if (admin && existingUser) {
-      await logAdminAction({
-        adminId: admin.id,
-        adminName: admin.fullName,
-        actionType: "delete",
-        targetUserId: null, // user no longer exists after deletion
-        targetName: `${existingUser.first_name} ${existingUser.last_name}`,
-        targetRole: existingUser.role,
-        details: `Deleted ${existingUser.role} account with email ${existingUser.email}`,
-      });
-    }
-
+  async function changeAccountArchive(userId: string, archived: boolean): Promise<void> {
+    await setUserArchived(userId, archived);
     await refetch();
   }
 
@@ -182,7 +172,8 @@ export function useUserManagement(): UseUserManagementReturn {
     refetch,
     createNewUser,
     editUser,
-    removeUser,
+    changeAccountAccess,
+    changeAccountArchive,
     changeAdminRole,
     resetPassword,
     createNewUsersBulk,
