@@ -1,4 +1,4 @@
-import { Flag } from "lucide-react";
+import { Flag, Wifi, WifiOff } from "lucide-react";
 import { Suspense, useState, useMemo, useEffect, useRef } from "react";
 import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
 import { useRouterLogic } from "../../router/routerLogic";
@@ -80,6 +80,7 @@ export function ExamQuestionScreen({
   const examTitle = useExamSessionStore((state) => state.examTitle) ?? ""; // real exam title
   const sessionId = useExamSessionStore((state) => state.sessionId); // real session id, needed for the timer
   const savedExam = useExamSessionStore((state) => state.offlineExam);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const draft = savedExam?.draft;
   const deadlineRef = useRef(localDeadline(savedExam));
   const savedTiming = useRef(savedExam ? { timing: savedExam.timing, receivedAt: savedExam.timingReceivedAt } : null);
@@ -90,6 +91,17 @@ export function ExamQuestionScreen({
   const pendingRef = useRef<OfflineSubmission | null>(savedExam?.pendingSubmission ?? null);
   const removed = useExamSessionStore((state) => state.removed); // stop reporting once the teacher removed this student
   const questionIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const updateConnectionStatus = () => setIsOnline(navigator.onLine);
+    window.addEventListener("online", updateConnectionStatus);
+    window.addEventListener("offline", updateConnectionStatus);
+    return () => {
+      window.removeEventListener("online", updateConnectionStatus);
+      window.removeEventListener("offline", updateConnectionStatus);
+    };
+  }, []);
+
   useRemovalWatcher(savedExam ? null : sessionId);
   const {
     questions: fetchedQuestions,
@@ -787,10 +799,18 @@ export function ExamQuestionScreen({
           {/* Brand */}
           <div className="flex min-w-0 items-center gap-3 sm:gap-5">
             <img src={contxWhiteWordmark} alt="Cont/x" width={76} className="h-auto shrink-0" />
+            <span
+              role="status"
+              aria-label={isOnline ? "Internet connected" : "No internet connection"}
+              title={isOnline ? "Internet connected" : "No internet connection"}
+              className={`shrink-0 ${isOnline ? "text-emerald-400" : "text-red-400"}`}
+            >
+              {isOnline ? <Wifi size={17} aria-hidden="true" /> : <WifiOff size={17} aria-hidden="true" />}
+            </span>
             <span className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-inverted-secondary)]" title={examTitle}>
               {examTitle}
             </span>
-            {savedExam && (
+            {savedExam && !isOnline && (
               <span role="status" className="shrink-0 text-xs text-[var(--text-inverted-secondary)]">
                 Offline ready
               </span>

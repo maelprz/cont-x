@@ -25,10 +25,12 @@ static bool shouldBlock(DWORD vkCode, DWORD flags) {
     case VK_TAB:        // Alt+Tab (checked with Alt below)
     case VK_ESCAPE:     // Ctrl+Escape = Start menu
     case VK_SNAPSHOT:   // PrintScreen
+    case VK_F11:        // switch the exam window to fullscreen
       return true;
     case 'C':           // Ctrl+C
     case 'V':           // Ctrl+V
     case 'X':           // Ctrl+X
+    case 'M':           // Ctrl+M
       // only block if Ctrl is held down
       return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
     default:
@@ -45,9 +47,11 @@ static std::string labelFor(DWORD vkCode, bool isAltTab, bool isWinShifS){
     case VK_RWIN: return "win_key";
     case VK_ESCAPE: return "ctrl_esc";
     case VK_SNAPSHOT: return "print_screen";
+    case VK_F11: return "f11";
     case 'C': return "ctrl_c";
     case 'V': return "ctrl_v";
     case 'X': return "ctrl_x";
+    case 'M': return "ctrl_m";
     default: return "unknown";
   }
 }
