@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { spawn, spawnSync } from 'child_process';
+import { execFile, spawn, type ExecFileException } from 'child_process';
 import { copyFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'fs';
 import { basename, join, dirname, delimiter, toNamespacedPath } from 'path';
 import { tmpdir } from 'os';
@@ -18,9 +18,13 @@ export interface RunResult {
   stderr: string;
   timedOut: boolean;
   exitCode: number | null;
+  runtimeError?: string;
+  executionTimeMs: number;
 }
 
 const COMPILE_TIMEOUT_MS = 15_000;
+const DEFAULT_TEST_TIMEOUT_MS = 5_000;
+const MAX_TEST_TIMEOUT_MS = 30_000; // Matches the teacher's test-case editor.
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
 const TOOLCHAIN_ENV_OVERRIDES = new Set([
@@ -51,7 +55,7 @@ function compilerEnvironment() {
 }
 
 // Compile in a unique temporary directory without copying MinGW.
-export function compileSource(sourceCode: string): CompileResult {
+export async function compileSource(sourceCode: string): Promise<CompileResult> {
   const started = Date.now();
   const tempRoot = tmpdir();
   const workName = basename(mkdtempSync(toNamespacedPath(join(tempRoot, 'contx-submission-'))));
@@ -71,10 +75,10 @@ export function compileSource(sourceCode: string): CompileResult {
     // Link that same manifest as an explicit relative input. -B./ prevents
     // MinGW's absolute-path manifest spec from adding a second copy.
     copyFileSync(gccManifest, join(workDir, 'default-manifest.o'));
-    const proc = withWindowsCompilerPath(dirname(dirname(gcc)), compilerRoot =>
+    const proc = await withWindowsCompilerPath(dirname(dirname(gcc)), compilerRoot =>
       withWindowsCompilerPath(workDir, cwd => {
         const bin = join(compilerRoot, 'bin');
-        return spawnSync(
+        return new Promise<{ error: ExecFileException | null; stderr: string }>(resolve => execFile(
           join(bin, 'gcc.exe'),
           [
             '-B./',
@@ -95,27 +99,28 @@ export function compileSource(sourceCode: string): CompileResult {
             timeout: COMPILE_TIMEOUT_MS,
             maxBuffer: MAX_OUTPUT_BYTES,
           },
-        );
+          (error, _stdout, stderr) => resolve({ error, stderr }),
+        ));
       }),
     );
 
-    if (proc.status !== 0) {
-      const diagnostics = [
-        proc.error?.message,
-        proc.stderr,
-      ].filter(Boolean).join('\n');
-
-      if (proc.error || proc.signal || /gcc(?:\.exe)?: fatal error: cannot execute/i.test(diagnostics)) {
+    if (proc.error) {
+      const issue = proc.error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' ? 'compile_output_limit'
+        : proc.error.killed ? 'compile_timeout' : 'compile_error';
+      const diagnostics = proc.stderr || proc.error.message;
+      if (issue === 'compile_error' && (typeof proc.error.code !== 'number' ||
+          /gcc(?:\.exe)?: fatal error: cannot execute/i.test(diagnostics))) {
         throw new Error(`The local C compiler could not run. ${diagnostics}`.trim());
       }
 
       cleanupDir(workDir);
       recordNativeEvent({ kind: 'compiler', operation: 'compile_source', outcome: 'failure',
-        detail_code: (proc.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? 'compile_timeout' : 'compile_error',
+        detail_code: issue,
         duration_ms: Date.now() - started });
       return {
         success: false,
-        stderr: diagnostics || 'Compilation failed.',
+        stderr: issue === 'compile_timeout' ? 'Compilation exceeded the 15-second limit.'
+          : issue === 'compile_output_limit' ? 'Compiler output exceeded the 1 MiB limit.' : diagnostics,
       };
     }
 
@@ -160,7 +165,7 @@ function runProgram(
   timeoutMs: number,
   env: NodeJS.ProcessEnv,
 ): Promise<RunResult> {
-  const started = Date.now();
+  const started = performance.now();
   return new Promise((resolve) => {
     const child = spawn(binaryPath, [], {
       cwd,
@@ -171,48 +176,49 @@ function runProgram(
     let stdout = '';
     let stderr = '';
     let outputBytes = 0;
-    let timedOut = false;
-    let outputLimited = false;
+    let stoppedBy: 'runtime_timeout' | 'output_limit' | undefined;
     let finished = false;
 
-    // Use the supplied limit, or five seconds if it is invalid.
-    const executionLimit =
-      Number.isFinite(timeoutMs) &&
-      timeoutMs > 0 &&
-      timeoutMs <= 2_147_483_647
-        ? Math.ceil(timeoutMs)
-        : 5_000;
+    const executionLimit = Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.min(Math.ceil(timeoutMs), MAX_TEST_TIMEOUT_MS)
+      : DEFAULT_TEST_TIMEOUT_MS;
 
     const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill();
+      if (!stoppedBy) {
+        stoppedBy = 'runtime_timeout';
+        child.kill();
+      }
     }, executionLimit);
 
-    const finish = (exitCode: number | null) => {
+    const finish = (exitCode: number | null, launchFailed = false) => {
       if (finished) return;
 
       finished = true;
       clearTimeout(timer);
-      const detail = timedOut ? 'runtime_timeout' : outputLimited ? 'output_limit' : exitCode === 0 ? 'completed' : 'runtime_error';
+      const executionTimeMs = Math.round(performance.now() - started);
+      const detail = stoppedBy ?? (exitCode === 0 ? 'completed' : 'runtime_error');
+      const runtimeError = stoppedBy === 'output_limit' ? 'Program output exceeded the 1 MiB limit.'
+        : detail === 'runtime_error' ? describeRuntimeError(exitCode, launchFailed) : undefined;
       recordNativeEvent({ kind: 'compiler', operation: 'run_program', outcome: detail === 'completed' ? 'success' : 'failure',
-        detail_code: detail, duration_ms: Date.now() - started });
+        detail_code: detail, duration_ms: executionTimeMs });
 
       resolve({
         stdout,
         stderr,
-        timedOut,
-        exitCode,
+        timedOut: stoppedBy === 'runtime_timeout',
+        exitCode: stoppedBy ? null : exitCode,
+        runtimeError,
+        executionTimeMs,
       });
     };
 
     const collectOutput = (chunk: Buffer, isError: boolean) => {
-      if (outputLimited) return;
+      if (stoppedBy) return;
 
       outputBytes += chunk.length;
 
       if (outputBytes > MAX_OUTPUT_BYTES) {
-        outputLimited = true;
-        stderr += '\nProgram output exceeded the 1 MiB limit.';
+        stoppedBy = 'output_limit';
         child.kill();
         return;
       }
@@ -235,7 +241,7 @@ function runProgram(
     // Missing executables or DLL-related launch failures must not crash Electron.
     child.once('error', (error) => {
       stderr += `\n${error.message}`;
-      finish(null);
+      finish(null, true);
     });
 
     // A program may exit before it finishes reading its input.
@@ -246,11 +252,18 @@ function runProgram(
     });
 
     child.once('close', (exitCode) => {
-      finish(outputLimited ? null : exitCode);
+      finish(exitCode);
     });
 
     child.stdin.end(stdinInput);
   });
+}
+
+function describeRuntimeError(exitCode: number | null, launchFailed: boolean): string {
+  if (launchFailed) return 'The compiled program could not start.';
+  if (exitCode === null) return 'The program stopped unexpectedly.';
+  if ((exitCode >>> 0) === 0xc00000fd) return 'Stack overflow. Check for recursion that goes too deep.';
+  return `The program exited with status ${exitCode}.`;
 }
 
 // Remove a completed submission's temporary directory.

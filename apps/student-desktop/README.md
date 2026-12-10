@@ -4,6 +4,20 @@ The Windows x64 setup executable includes the app runtime, compiler, native modu
 
 Run the installed `ContxDesktop.exe --contx-check-setup` to check the compiler, native modules, and selected exam storage before starting an exam.
 
+### Development on Windows x64
+
+From the repository root, install dependencies and prepare the native files for this checkout.
+
+```powershell
+npm install
+npm run setup:dev --workspace student-desktop
+npm run dev --workspace student-desktop
+```
+
+Keep your development Supabase settings in `apps/student-desktop/.env`. `setup:dev` downloads and verifies the portable WinLibs compiler when it is missing, and builds the keyboard hook if needed. Building the hook requires Python and Visual Studio Build Tools with the **Desktop development with C++** workload. The Cont/x installer is only needed for the packaged app.
+
+If GitHub downloads are blocked on your network, get the [pinned WinLibs archive](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.1.0posix-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.1.0-mingw-w64ucrt-14.0.0-r3.7z) on a connection that allows it and run `npm run setup:dev --workspace student-desktop -- "C:\path\to\winlibs.7z"`.
+
 ### Fully offline grading
 
 After the initial online sign-in and exam download, answering, visible test runs, all-test code checks, deductions and final grading run on the device without a network connection. The result is saved locally and sync retries when a connection returns. Sync uploads the local grade; no grading worker, Docker or Supabase service-role key is required.

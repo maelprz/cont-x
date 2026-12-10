@@ -30,19 +30,22 @@ const DEFAULT_PANEL_HEIGHT = 220; // the old fixed size, also what a double-clic
 const MIN_PANEL_HEIGHT = 80; // never smaller than this, so results stay readable
 const MAX_PANEL_RATIO = 0.7; // never taller than 70% of the editor column, so the code stays visible
 
-function TestCaseRow({ index, passed, actualOutput, timedOut }: {
+function TestCaseRow({ index, passed, actualOutput, timedOut, runtimeError }: {
   index: number;
   passed: boolean;
   actualOutput: string;
   timedOut: boolean;
+  runtimeError?: string;
 }) {
+  const failure = timedOut ? 'Time limit exceeded.' : runtimeError;
   return (
     <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-stone-700">Test {index + 1}</span>
         <span className={`rounded px-2 py-0.5 text-[10px] font-semibold tracking-wide ${passed ? 'bg-[#e9eee3] text-[#465a3b]' : 'bg-red-100 text-red-700'}`}>{passed ? 'PASS' : 'FAIL'}</span>
       </div>
-      {timedOut ? <p className="mt-2 text-sm text-red-700">Timed out</p> : (
+      {failure && <p className="mt-2 text-sm text-red-700">{failure}</p>}
+      {!timedOut && (!runtimeError || actualOutput) && (
         <pre className="mt-2 whitespace-pre-wrap break-words rounded-md border border-stone-200 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-stone-800">{actualOutput || '(no output)'}</pre>
       )}
     </div>
@@ -138,6 +141,7 @@ function OutputPanel({
                   passed={r.passed}
                   actualOutput={r.actualOutput}
                   timedOut={r.timedOut}
+                  runtimeError={r.runtimeError}
                 />
               ))}
             </>
