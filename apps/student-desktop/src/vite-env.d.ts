@@ -6,7 +6,7 @@ interface Window {
     runLocalCode: (key: import('./types/offlineExam').OfflineAttemptKey, questionId: string, code: string, visibleOnly: boolean, operationId?: string) => Promise<import('./services/codeExecutionService').RunOutcome>;
     gradeLocalSubmission: (key: import('./types/offlineExam').OfflineAttemptKey, status: 'submitted' | 'timed_out', answers: import('./services/examService').SubmittedAnswer[], requestedAt?: string) => Promise<import('./types/localGrading').LocalSubmission>;
     invoke: (...args: any[]) => any;
-    exitApp: () => void; // sends 'exit-app' to the main process on logout
+    exitApp: () => void;
     setExamProcessMonitoring: (enabled: boolean) => void;
     checkExamApps: (closeApps: boolean) => Promise<string[]>;
     endExamAppCheck: () => void;

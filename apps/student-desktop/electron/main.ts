@@ -273,7 +273,7 @@ function createWindow() {
   }
 }
 
-// called when the student clicks logout — the only valid exit path
+// Handles Exit on the login screen and Logout in the sidebar.
 ipcMain.on("exit-app", (event) => {
   if (!win || event.senderFrame !== win.webContents.mainFrame) return;
   isExiting = true; // tell the close handler to allow the next close
