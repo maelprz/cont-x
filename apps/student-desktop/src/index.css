@@ -59,12 +59,23 @@
   }
 
   body {
+    -webkit-user-select: none;
+    user-select: none;
     width: 100%;
     min-width: 320px;
     min-height: 100vh;
     background-color: var(--bg-app);
     overflow-x: hidden;
     font-family: var(--font-body);
+  }
+
+  /* Selection is needed to edit an answer, including moving code within Monaco. */
+  input,
+  textarea,
+  [contenteditable="true"],
+  .monaco-editor {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   html,

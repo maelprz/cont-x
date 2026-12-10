@@ -36,8 +36,11 @@ export function TeacherSidebar({ activeItem }: TeacherSidebarProps) {
     if (currentScreen === "questionBank" && bankResetHandler) {
       bankResetHandler(); // already here — the screen resets itself, since it may be mid-edit
     } else {
-      setBankSubject(null);
-      navigateTo("questionBank");
+      navigateTo("questionBank", () => {
+        setBankSubject(null);
+        useQuestionBankStore.getState().setEditingQuestionId(null);
+        useRouterLogic.getState().forceNavigateTo("questionBank");
+      });
     }
   };
 

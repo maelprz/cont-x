@@ -1,28 +1,26 @@
-import { useState } from "react";
-import { Check, X, ChevronLeft, ChevronRight } from "lucide-react";
-import contxWhiteWordmark from "../../assets/contx-white-wordmark.png";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Check, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { AppHeader } from "../../components/layout/appHeader";
 import { MultipleChoiceOptions } from "../../components/examQuestion/multipleChoiceOptions";
-import { QuestionMapGrid } from "../../components/examQuestion/questionMapGrid";
+import { QuestionContent } from "../../components/examQuestion/questionContent";
 import { useExamResultDetails } from "../../hooks/useExamResultDetails";
 import { useSessionReview } from "../../hooks/useSessionReview";
 import { useRouterLogic } from "../../router/routerLogic";
 import type { ReviewItem } from "../../services/examService";
 import { useExamSessionStore } from "../../stores/useExamSessionStore";
-import type { QuestionMapItem } from "../examQuestion/examQuestionScreen.types";
 
-const navigationButton = "flex items-center gap-2 px-5 py-2.5 rounded-lg border bg-transparent text-[var(--text-inverted)] text-[13px] font-semibold cursor-pointer hover:text-[var(--text-inverted-secondary)] transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed";
+const navigationButton = "flex items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:opacity-40 disabled:cursor-not-allowed";
 
 function WrittenAnswers({ item }: { item: ReviewItem }) {
   const answerStyle = "rounded-lg border p-4 min-w-0";
   const textStyle = "mt-2 whitespace-pre-wrap wrap-break-word text-sm";
   const isFitb = item.type === "fitb";
-  const correct = item.score > 0;
   return (
     <div className={`mt-6 grid gap-3 ${item.type === "coding" ? "lg:grid-cols-2" : ""}`}>
-      <section className={`${answerStyle} ${isFitb ? correct ? "border-green-600 bg-green-50" : "border-red-500 bg-red-50" : "border-[var(--border-primary)] bg-white"}`}>
+      <section className={`${answerStyle} border-stone-200 bg-stone-50`}>
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">Your answer</h3>
-          {isFitb && <span className={`flex items-center gap-1 text-sm font-semibold ${correct ? "text-green-700" : "text-red-700"}`}>{correct ? <Check size={16} /> : <X size={16} />}{correct ? "Correct" : "Wrong"}</span>}
+          {isFitb && <span className="text-xs text-stone-600">{item.score} / {item.maxPoints} points</span>}
         </div>
         <pre className={textStyle}>{item.answerText?.trim() ? item.answerText : "No answer provided"}</pre>
       </section>
@@ -76,21 +74,33 @@ function VisibleCodingTests({ item }: { item: ReviewItem }) {
 
 export function ExamReviewScreen() {
   const sessionId = useExamSessionStore((state) => state.sessionId);
+  return <SessionAnswerReview key={sessionId ?? "none"} sessionId={sessionId} />;
+}
+
+function SessionAnswerReview({ sessionId }: { sessionId: string | null }) {
   const reviewOrigin = useRouterLogic((state) => state.reviewOrigin);
   const navigateTo = useRouterLogic((state) => state.navigateTo);
-  const { details, isLoading: loadingDetails, error: detailsError } = useExamResultDetails(sessionId);
-  const allowed = details?.allowReview === true;
+  const { details, isLoading: loadingDetails, error: detailsError, retry: retryDetails } = useExamResultDetails(sessionId);
+  const allowed = !loadingDetails && !detailsError && details?.allowReview === true;
   const { review, error: reviewError, retry } = useSessionReview(sessionId, allowed);
   const [questionIndex, setQuestionIndex] = useState(0);
 
-  const items = allowed ? review?.items ?? [] : [];
+  const items = allowed && review?.keysRevealed ? review.items : [];
   const index = Math.min(questionIndex, Math.max(0, items.length - 1));
   const item = items[index];
-  const questionMap: QuestionMapItem[] = items.map((question, i) => ({
-    number: i + 1,
-    status: question.answerText?.trim() ? "answered" : "unanswered",
-    sectionTitle: question.sectionTitle ?? undefined,
-  }));
+  const questionHeading = useRef<HTMLHeadingElement>(null);
+  const detailPane = useRef<HTMLElement>(null);
+  const focusQuestion = useRef(false);
+  const selectQuestion = (next: number) => {
+    focusQuestion.current = true;
+    setQuestionIndex(next);
+  };
+  useEffect(() => {
+    if (!focusQuestion.current) return;
+    focusQuestion.current = false;
+    questionHeading.current?.focus({ preventScroll: true });
+    detailPane.current?.scrollTo({ top: 0 });
+  }, [item?.key]);
 
   let message = "No answers to show.";
   if (loadingDetails || (allowed && !review && !reviewError)) message = "Loading your answers...";
@@ -99,72 +109,73 @@ export function ExamReviewScreen() {
   else if (!allowed) message = "Your teacher has not allowed answer review for this exam.";
 
   return (
-    <div className="h-screen w-full flex flex-col overflow-hidden bg-[var(--bg-sidebar)] text-[var(--text-primary)]">
-      <header className="h-14 shrink-0 grid grid-cols-[1fr_minmax(0,20rem)_1fr] items-center gap-4 px-6 border-b border-[var(--border-primary)]">
-        <div className="flex min-w-0 items-center gap-5">
-          <img src={contxWhiteWordmark} alt="Cont/x" width={76} className="h-auto shrink-0" />
-          <span className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--text-inverted-secondary)]">{details?.examTitle}</span>
-        </div>
-        <div className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--text-inverted-secondary)]">
-          View Answers
-          {items.length > 0 && (
-            <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--bg-app)]">
-              <div className="h-full rounded-full bg-[var(--text-secondary)]" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
-            </div>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => navigateTo(reviewOrigin)}
-          className={`${navigationButton} justify-self-end border-[var(--border-subtle)] px-3 py-1.5`}
-        >
-          Return to {reviewOrigin === "archive" ? "Archive" : "Dashboard"}
-        </button>
-      </header>
-
-      <div className="flex flex-1 min-h-0">
-        <main className="flex-1 min-w-0 overflow-y-auto bg-[var(--bg-app)] p-6">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-[var(--bg-app)] text-stone-900">
+      <AppHeader showSessionBadge={false} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <header className="mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => navigateTo("examResult")} className={navigationButton}><ArrowLeft size={16} aria-hidden="true" />Results</button>
+            <h1 className="text-lg font-semibold">Answer review</h1>
+          </div>
+          <button type="button" onClick={() => navigateTo(reviewOrigin)} className="rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-200">Return to {reviewOrigin === "archive" ? "Archive" : "Dashboard"}</button>
+          {details && <div className="flex w-full flex-wrap items-baseline justify-between gap-2 text-sm">
+            <p className="min-w-0 break-words font-medium">{details.examTitle}</p>
+            <p className="shrink-0 text-stone-500">{details.finalScore} / {details.maxScore} points · Read only</p>
+          </div>}
+        </header>
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 pb-5 sm:px-6 md:min-h-0 md:flex-row">
+        {items.length > 0 && <aside aria-label="Review questions" className="w-full shrink-0 rounded-xl border border-stone-200 bg-white p-3 md:w-60 md:overflow-y-auto">
+          <h2 className="mb-3 px-2 text-sm font-semibold">Questions</h2>
+          <nav aria-label="Choose a question" className="flex max-h-48 flex-col gap-1 overflow-y-auto md:max-h-none md:overflow-visible">
+            {items.map((question, position) => <button key={question.key} type="button"
+              aria-current={position === index ? "true" : undefined} onClick={() => selectQuestion(position)}
+              className={`flex w-full items-start justify-between gap-3 rounded-lg px-3 py-3 text-left text-xs focus-visible:outline-2 focus-visible:outline-blue-800 ${position === index ? "bg-blue-50 font-semibold text-blue-900" : "text-stone-600 hover:bg-stone-50"}`}>
+              <span className="min-w-0 break-words">{position + 1}. {question.title || "Untitled question"}</span>
+              <span className="shrink-0 tabular-nums">{question.score} / {question.maxPoints}</span>
+            </button>)}
+          </nav>
+        </aside>}
+        <main ref={detailPane} aria-label="Answer details" className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white p-4 sm:p-6 md:overflow-y-auto">
           {item ? (
             <>
-              {item.sectionTitle && <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--text-secondary)]">{item.sectionTitle}</p>}
-              <h2 className="text-[22px] font-semibold leading-tight">{item.title}</h2>
-              <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">{item.prompt}</p>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                <p>{item.type === "mcq" ? "Multiple choice" : item.type === "coding" ? "Coding" : "Fill in the blank"} · Question {index + 1} of {items.length}</p>
+                <p className="rounded-md bg-stone-100 px-2 py-1 font-semibold text-stone-700">{item.score} / {item.maxPoints} points</p>
+              </div>
+              {item.sectionTitle && <p className="mb-1 text-xs font-medium text-stone-500">{item.sectionTitle}</p>}
+              <h2 ref={questionHeading} tabIndex={-1} className="break-words text-xl font-semibold leading-snug focus:outline-none">{item.title}</h2>
+              {item.type === 'mcq' || item.type === 'coding' ? <QuestionContent value={item.prompt} className="mt-3 text-stone-600" /> : <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-stone-600">{item.prompt}</p>}
               {item.type === "mcq" && item.options?.length ? (
                 <>
                   <MultipleChoiceOptions options={item.options} selectedId={item.selectedOptionId} />
                   {!item.selectedOptionId && <p className="mt-3 text-sm text-[var(--text-secondary)]">No answer provided</p>}
                   {item.selectedOptionId && !item.options.some((option) => option.id === item.selectedOptionId) && (
-                    <p className="mt-3 text-sm text-[var(--text-secondary)]">Your answer: {item.answerText}</p>
+                    <div className="mt-3 text-sm text-stone-600">Your answer:<QuestionContent value={item.answerText ?? ''} /></div>
                   )}
                 </>
               ) : <WrittenAnswers item={item} />}
               {item.type === 'coding' && <VisibleCodingTests item={item} />}
+              {item.pointDeduction > 0 && <p className="mt-4 text-sm text-stone-600">Question deductions: {item.pointDeduction} points (included in the score above).</p>}
             </>
           ) : (
             <div role={detailsError || reviewError ? "alert" : "status"} className="text-sm text-[var(--text-secondary)]">
               <p>{message}</p>
+              {detailsError && <button type="button" onClick={retryDetails} className="mt-3 rounded-lg border border-stone-300 px-4 py-2">Retry result</button>}
               {reviewError && <button type="button" onClick={retry} className="mt-2 underline cursor-pointer">Retry review</button>}
             </div>
           )}
         </main>
-        {items.length > 0 && (
-          <aside aria-label="Question map" className="w-40 md:w-[220px] shrink-0 overflow-y-auto border-l border-[var(--border-primary)] p-4">
-            <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-inverted-secondary)]">Question map</p>
-            <QuestionMapGrid items={questionMap} currentNumber={index + 1} onNavigate={(number) => setQuestionIndex(number - 1)} />
-          </aside>
-        )}
+        </div>
       </div>
 
       {items.length > 0 && (
-        <footer className="h-16 shrink-0 flex items-center justify-between gap-3 px-6 border-t border-[var(--border-primary)]">
-          {index < items.length - 1 ? (
-            <button type="button" disabled={index === 0} onClick={() => setQuestionIndex(index - 1)} className={`${navigationButton} border-[var(--border-primary)]`}><ChevronLeft size={16} /> Previous</button>
-          ) : <span aria-hidden="true" />}
-          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--text-inverted-secondary)]" aria-live="polite">Question {index + 1} of {items.length}</span>
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-[var(--bg-app)] px-4 py-3 sm:px-6">
+          <button type="button" disabled={index === 0} onClick={() => selectQuestion(index - 1)} className={navigationButton}><ChevronLeft size={16} aria-hidden="true" />Previous</button>
+          <span className="text-xs text-stone-500" aria-live="polite">Question {index + 1} of {items.length}</span>
           {index === items.length - 1 ? (
-            <button type="button" onClick={() => navigateTo("examResult")} className={`${navigationButton} border-[var(--border-subtle)]`}>View Result</button>
+            <button type="button" onClick={() => navigateTo("examResult")} className={navigationButton}>View result</button>
           ) : (
-            <button type="button" onClick={() => setQuestionIndex(index + 1)} className={`${navigationButton} border-[var(--border-subtle)]`}>Next <ChevronRight size={16} /></button>
+            <button type="button" onClick={() => selectQuestion(index + 1)} className={navigationButton}>Next<ChevronRight size={16} aria-hidden="true" /></button>
           )}
         </footer>
       )}

@@ -25,6 +25,11 @@ npm run dev --workspace student-desktop
 Keep your development Supabase settings in `apps/student-desktop/.env`. `setup:dev` downloads and verifies the portable WinLibs compiler when it is missing, and builds the keyboard hook if needed. Building the hook requires Python and Visual Studio Build Tools with the **Desktop development with C++** workload. The Cont/x installer is only needed for the packaged app.
 
 If GitHub downloads are blocked on your network, get the [pinned WinLibs archive](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.1.0posix-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.1.0-mingw-w64ucrt-14.0.0-r3.7z) on a connection that allows it and run `npm run setup:dev --workspace student-desktop -- "C:\path\to\winlibs.7z"`.
+### Student editing and results
+
+Static interface and question text cannot be selected. Answer fields and the code editor retain selection for editing. During a coding answer, select code and use the **Copy** and **Paste** buttons to reuse it within the current exam, including between coding questions. This buffer does not read or write the Windows clipboard and is cleared when the exam screen closes. Paste participates in the editor's undo history; the existing lockdown shortcuts remain blocked.
+
+Exam Results uses the centered score summary. Answer Review uses a question list beside the selected answer, with points and visible test feedback. Review remains controlled by the teacher's setting. MCQ and coding-prompt HTML with embedded diagrams require this updated desktop build; older builds display the stored markup as text. Coding answers and reference solutions remain literal code.
 
 ### Fully offline grading
 

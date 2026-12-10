@@ -2,6 +2,7 @@ import { TeacherSelect } from "../shared/teacherSelect";
 import { Plus, Trash2, Eye, Settings, PlayCircle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import type { CodingBuilderQuestion, CodingProgramType, TestCase } from "../../screens/examBuilder/examBuilderScreen.types";
 import { CodeEditor } from "./codeEditor";
+import { QuestionContentEditor } from "./questionContentEditor";
 import { starterCodeFor, mainCodeFor } from "./createBlankQuestion";
 import { useValidateTestCases } from "../../hooks/useValidateTestCases";
 import { DEFAULT_TEST_TIME_LIMIT_MS, MAX_TEST_TIME_LIMIT_MS } from "../../lib/questionValidation";
@@ -152,19 +153,16 @@ export function CodingEditorPanel({
       {/* Problem description */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <label className="text-[13px] font-medium">
-            Problem Description (Markdown)
-          </label>
           {onPreviewRendered && <button type="button" onClick={onPreviewRendered} className="text-xs font-semibold cursor-pointer border-none bg-transparent" style={{ color: "var(--color-secondary)" }}>
             Preview Rendered
           </button>}
         </div>
-        <textarea
+        <QuestionContentEditor
+          key={`${question.id}:prompt`}
+          label="Problem description"
           value={question.description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={setDescription}
           rows={4}
-          className="w-full px-3 py-2.5 rounded-lg border text-[13px] resize-y outline-none leading-relaxed"
-          style={{ backgroundColor: "var(--color-base-100)", borderColor: "var(--color-base-300)", color: "var(--color-base-content)" }}
         />
       </div>
 

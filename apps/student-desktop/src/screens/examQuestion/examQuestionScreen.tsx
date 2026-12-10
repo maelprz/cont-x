@@ -12,6 +12,8 @@ import { useCodeExecution } from "../../hooks/useCodeExecution";
 import { MultipleChoiceOptions } from "../../components/examQuestion/multipleChoiceOptions";
 import { QuestionAnswerSplit } from "../../components/examQuestion/questionAnswerSplit";
 import { QuestionMapGrid } from "../../components/examQuestion/questionMapGrid";
+import { QuestionFlagButton } from "../../components/examQuestion/questionFlagButton";
+import { QuestionContent } from "../../components/examQuestion/questionContent";
 import { LazyCodeEditor } from "../../components/examQuestion/loadCodeEditor";
 import { useSubmitExamSession } from "../../hooks/useSubmitExamSession";
 import type { SessionTiming, SubmittedAnswer } from "../../services/examService";
@@ -197,6 +199,7 @@ export function ExamQuestionScreen({
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false); // the "are you sure?" step before submitting
   // The output panel height is kept here so it survives moving between questions (undefined = use the editor's default)
   const [panelHeight, setPanelHeight] = useState<number | undefined>(undefined);
+  const [copiedCode, setCopiedCode] = useState('');
   // WBS 8.13 / 8.16: when each answer was last changed, how many times it was changed after first being given,
   // and the last answer the student settled on (used to tell a real change from the first answer)
   const answeredAtRef = useRef<Record<string, string>>({ ...draft?.answeredAt });
@@ -661,11 +664,7 @@ export function ExamQuestionScreen({
       <div className="shrink-0 border-b border-stone-200 bg-[#f8f8f8] px-5 py-3 sm:px-6">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="rounded-md bg-[#e9eee3] px-2.5 py-1 text-xs font-semibold text-[#465a3b]">Question {question.number} of {question.totalQuestions}</span>
-          <button type="button" aria-label={question.isFlagged ? "Unflag question" : "Flag question"} aria-pressed={question.isFlagged ?? false}
-            title={question.isFlagged ? "Remove flag" : "Flag for review"} onClick={handleFlag}
-            className={"flex shrink-0 cursor-pointer items-center justify-center rounded-lg border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 " + (question.isFlagged ? 'border-red-400 bg-red-100 text-red-700' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100')}>
-            <Flag size={14} aria-hidden="true" className={question.isFlagged ? "fill-current" : ""} />
-          </button>
+          <QuestionFlagButton flagged={question.isFlagged ?? false} onToggle={handleFlag} />
         </div>
         <p className="mb-1 break-words text-[11px] text-stone-500">
           {question.sectionTitle && <>{question.sectionTitle} · </>}
@@ -675,9 +674,7 @@ export function ExamQuestionScreen({
       </div>
       {/* Question body */}
       <div className="min-w-0 px-5 py-5 sm:px-6">
-        <p className="mb-5 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">
-          {question.body}
-        </p>
+        {mcqQ || codingQ ? <QuestionContent value={question.body} className="mb-5 text-stone-700" /> : <p className="mb-5 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">{question.body}</p>}
 
         {/* Coding: code snippet example */}
         {isCoding && codingQ?.codeSnippet && (
@@ -786,6 +783,10 @@ export function ExamQuestionScreen({
           runError={runError}
           panelHeight={panelHeight}
           onPanelHeightChange={setPanelHeight}
+          checkPenaltyPerAttempt={codingQ.checkPenaltyPerAttempt ?? 0}
+          copiedCode={copiedCode}
+          onCopyCode={setCopiedCode}
+          readOnly={answersLocked()}
         />
       </Suspense>
     </section>

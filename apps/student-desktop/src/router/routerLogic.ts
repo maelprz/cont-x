@@ -12,6 +12,9 @@ export const useRouterLogic = create<AppRouterState>((set) => ({
   currentScreen: "login", //default screen is dashboard but i think ipoint pani sa Login screen, I AM TAKING OVER JOBERT THIS IS NOW LOGIN -dlkg
   navigateTo: (screen: ScreenName) => set((state) => ({
     currentScreen: screen,
-    reviewOrigin: screen === "examReview" && state.currentScreen === "archive" ? "archive" : "dashboard",
+    reviewOrigin: screen === "examReview" || screen === "examResult"
+      ? state.currentScreen === "archive" ? "archive"
+        : state.currentScreen === "examReview" || state.currentScreen === "examResult" ? state.reviewOrigin : "dashboard"
+      : state.reviewOrigin,
   })), //method to switch screens
 }));
