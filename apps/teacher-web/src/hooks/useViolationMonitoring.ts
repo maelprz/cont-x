@@ -169,6 +169,7 @@ export function useViolationMonitoring(classExamId: string | null) {
         kind: "violation", // violation row
         occurredAt: v.loggedAt, // raw time for sorting
         studentName: s?.studentName ?? "Unknown Student", // fallback if the name wasn't returned
+        studentIdNumber: s?.studentIdNumber ?? "—",
         attemptNumber: s?.attemptNumber ?? 0, // 0 means unknown
         violationType: v.violationType, // what happened
         details: v.details, // extra text
@@ -183,6 +184,7 @@ export function useViolationMonitoring(classExamId: string | null) {
         kind: "removal" as const, // action row
         occurredAt: s.removedAt as string, // raw time for sorting
         studentName: s.studentName, // who was removed
+        studentIdNumber: s.studentIdNumber,
         attemptNumber: s.attemptNumber, // which attempt
         violationType: null, // not a violation
         details: null, // nothing extra

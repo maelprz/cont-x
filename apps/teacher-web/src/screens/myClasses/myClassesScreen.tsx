@@ -4,6 +4,7 @@ import { examPrimary, examSecondary } from "../../components/examLibrary/examDia
 import { TeacherHeader } from "../../components/layout/teacherHeader";
 import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { Pagination } from "../../components/shared/pagination";
+import { StudentSearchInput } from "../../components/shared/studentSearchInput";
 import { EnrollStudentModal } from "../../components/subjectsClasses/enrollStudentModal";
 import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
@@ -28,9 +29,15 @@ function ClassRoster({ classInfo, onBack }: { classInfo: TeacherClass; onBack: (
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [rosterSearch, setRosterSearch] = useState("");
   const { showToast } = useToast();
   const classId = classInfo.id;
-  const roster = usePagination(result?.data ?? []);
+  const normalizedSearch = rosterSearch.trim().toLowerCase();
+  const matchingStudents = (result?.data ?? []).filter((student) =>
+    student.fullName.toLowerCase().includes(normalizedSearch) ||
+    student.idNumber.toLowerCase().includes(normalizedSearch),
+  );
+  const roster = usePagination(matchingStudents, 10, normalizedSearch);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,11 +85,12 @@ function ClassRoster({ classInfo, onBack }: { classInfo: TeacherClass; onBack: (
         </p>
       </div>
       <section className={panel} aria-labelledby="my-class-roster-heading">
-        <div className={row}>
+        <div className={`${row} items-end`}>
           <div>
             <h3 id="my-class-roster-heading" className="text-sm font-semibold">Class roster</h3>
             {result?.data && <p className="text-xs text-stone-600">{result.data.length} enrolled</p>}
           </div>
+          <StudentSearchInput value={rosterSearch} onChange={setRosterSearch} />
           {!classInfo.archived && (
             <button type="button" className={examPrimary} onClick={() => {
               setEnrollError(null);
@@ -101,6 +109,9 @@ function ClassRoster({ classInfo, onBack }: { classInfo: TeacherClass; onBack: (
         )}
         {result?.data && result.data.length === 0 && (
           <p className="px-4 py-3 text-sm">No students are enrolled in this class yet.</p>
+        )}
+        {result?.data && result.data.length > 0 && matchingStudents.length === 0 && (
+          <p className="px-4 py-3 text-sm">No students match “{rosterSearch.trim()}”.</p>
         )}
         {roster.items.length > 0 && (
           <ul aria-label="Enrolled students">

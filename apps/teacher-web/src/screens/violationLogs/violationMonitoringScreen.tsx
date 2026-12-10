@@ -1,9 +1,10 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { ExamConfirmDialog, ExamDialog, examSecondary } from "../../components/examLibrary/examDialog";
+import { ExamConfirmDialog, ExamDialog, examField, examSecondary } from "../../components/examLibrary/examDialog";
 import { TeacherHeader } from "../../components/layout/teacherHeader";
 import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { Pagination } from "../../components/shared/pagination";
+import { StudentSearchInput } from "../../components/shared/studentSearchInput";
 import { usePagination } from "../../hooks/usePagination";
 import { useViolationMonitoring } from "../../hooks/useViolationMonitoring";
 import { useRouterLogic } from "../../router/routerLogic";
@@ -25,7 +26,10 @@ const violationLabels: Record<ViolationDetailRow["violationType"], string> = {
   screenshot: "Screenshot",
   copy_paste: "Copy / Paste",
   disallowed_process: "Disallowed app detected",
+  f11: "F11 pressed",
+  ctrl_m: "Ctrl+M pressed",
 };
+type ViolationFilter = "all" | ViolationDetailRow["violationType"];
 
 const attemptStatuses: Record<ViolationSessionRow["status"], { label: string; color: string }> = {
   in_progress: { label: "In progress", color: "bg-[#e5eddf] text-[#3d5431]" },
@@ -74,7 +78,11 @@ function ViolationDetailDialog({ session, isLoading, error, violations, onClose 
   violations: ViolationDetailRow[];
   onClose: () => void;
 }) {
-  const page = usePagination(violations);
+  const [violationFilter, setViolationFilter] = useState<ViolationFilter>("all");
+  const filteredViolations = violationFilter === "all"
+    ? violations
+    : violations.filter((violation) => violation.violationType === violationFilter);
+  const page = usePagination(filteredViolations, 10, violationFilter);
   return (
     <ExamDialog title="Violation details" subtitle={session && `${session.studentName} · Attempt ${session.attemptNumber}`}
       onClose={onClose} dismissOnBackdrop wide
@@ -82,18 +90,45 @@ function ViolationDetailDialog({ session, isLoading, error, violations, onClose 
       {isLoading && <p role="status" className="text-sm text-stone-600">Loading violations…</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!isLoading && !error && (violations.length > 0 ? (
-        <><ul aria-label="Recorded violations" className="divide-y divide-[var(--color-base-300)]">
-          {page.items.map((violation) => (
-            <li key={violation.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
-              <div className="min-w-0 text-sm wrap-anywhere">
-                <h3 className="font-semibold">{violationLabels[violation.violationType]}</h3>
-                {violation.details && <p className="mt-0.5 text-stone-700">{violation.details}</p>}
-                {violation.questionTitle && <p className="mt-0.5 text-xs text-stone-600">{violation.questionTitle}</p>}
-              </div>
-              <span className="shrink-0 text-xs text-stone-600 tabular-nums">{violation.loggedAt}</span>
-            </li>
-          ))}
-        </ul><Pagination label="Violation detail pages" {...page} /></>
+        <>
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <label className="block w-full min-w-0 sm:w-64">
+              <span className="mb-1 block text-xs font-medium">Filter by violation type</span>
+              <select
+                aria-label="Filter violations by type"
+                value={violationFilter}
+                onChange={(event) => setViolationFilter(event.target.value as ViolationFilter)}
+                className={examField}
+              >
+                <option value="all">All violation types</option>
+                {(Object.keys(violationLabels) as ViolationDetailRow["violationType"][]).map((type) => (
+                  <option key={type} value={type}>{violationLabels[type]}</option>
+                ))}
+              </select>
+            </label>
+            <p role="status" className="text-xs text-stone-600">
+              Showing {filteredViolations.length} of {violations.length} violations
+            </p>
+          </div>
+          {filteredViolations.length > 0 ? (
+            <>
+              <ul aria-label="Recorded violations" className="divide-y divide-[var(--color-base-300)]">
+                {page.items.map((violation) => (
+                  <li key={violation.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0 text-sm wrap-anywhere">
+                      <h3 className="font-semibold">{violationLabels[violation.violationType]}</h3>
+                      {violation.details && <p className="mt-0.5 text-stone-700">{violation.details}</p>}
+                      {violation.questionTitle && <p className="mt-0.5 text-xs text-stone-600">{violation.questionTitle}</p>}
+                    </div>
+                    <span className="shrink-0 text-xs text-stone-600 tabular-nums">{violation.loggedAt}</span>
+                  </li>
+                ))}
+              </ul>
+              <Pagination label="Violation detail pages" {...page} />
+            </>
+          )
+            : <p role="status" className="text-sm text-stone-600">No violations match this type.</p>}
+        </>
       ) : <p role="status" className="text-sm text-stone-600">No violations were logged for this attempt.</p>)}
     </ExamDialog>
   );
@@ -110,11 +145,18 @@ export function ViolationMonitoringScreen() {
     activeTab, setActiveTab, logEntries, isLogTruncated,
   } = useViolationMonitoring(classExamId);
 
+  const [search, setSearch] = useState("");
+  const normalizedSearch = search.trim().toLowerCase();
+  const matchesSearch = (name: string, idNumber: string) =>
+    name.toLowerCase().includes(normalizedSearch) || idNumber.toLowerCase().includes(normalizedSearch);
+  const matchingSessions = sessions.filter((session) => matchesSearch(session.studentName, session.studentIdNumber));
+  const matchingLogEntries = logEntries.filter((entry) => matchesSearch(entry.studentName, entry.studentIdNumber));
   const selectedSession = sessions.find((session) => session.id === selectedSessionId);
-  const attemptsPage = usePagination(sessions, 10, classExamId ?? "");
-  const logPage = usePagination(logEntries, 10, classExamId ?? "");
+  const attemptsPage = usePagination(matchingSessions, 10, `${classExamId ?? ""}:${normalizedSearch}`);
+  const logPage = usePagination(matchingLogEntries, 10, `${classExamId ?? ""}:${normalizedSearch}`);
   const activeRows = activeTab === "attempts" ? sessions : logEntries;
   const hasRows = classExamId !== null && activeRows.length > 0;
+  const hasSearchableRows = sessions.length > 0 || logEntries.length > 0;
   const emptyMessage = classExamId === null
     ? "No class exam selected. Open Violation Monitoring from Student Monitoring."
     : isLoading
@@ -154,6 +196,8 @@ export function ViolationMonitoringScreen() {
               )}
             </div>
 
+            {hasSearchableRows && <StudentSearchInput value={search} onChange={setSearch} />}
+
             <div role="tablist" aria-label="Monitoring view" className="flex gap-4 border-b border-[var(--color-base-300)]">
               {tabs.map(({ id, label }) => (
                 <button key={id} type="button" role="tab" id={tabId + "-" + id}
@@ -180,7 +224,9 @@ export function ViolationMonitoringScreen() {
                 className="@container min-w-0 overflow-hidden rounded-xl border border-[var(--color-base-300)] bg-[var(--color-base-100)] focus-visible:outline-2 focus-visible:outline-[#465a3b]">
                 {activeTab === id && (hasRows ? (
                   id === "attempts" ? (
-                    <><AttemptTable label={label} columns={["Student", "Status", "Joined", "Submitted", "Violations", "Actions"]}>
+                    matchingSessions.length === 0 ? (
+                      <p role="status" className="px-4 py-5 text-sm text-stone-600">No students match “{search.trim()}”.</p>
+                    ) : <><AttemptTable label={label} columns={["Student", "Status", "Joined", "Submitted", "Violations", "Actions"]}>
                       {attemptsPage.items.map((session) => {
                         const status = attemptStatuses[session.status];
                         const attemptLabel = `${session.studentName}, attempt ${session.attemptNumber}`;
@@ -211,11 +257,13 @@ export function ViolationMonitoringScreen() {
                       })}
                     </AttemptTable><Pagination label="Violation attempt pages" {...attemptsPage} /></>
                   ) : (
-                    <><AttemptTable label={label} columns={["Time", "Student", "Event", "Details", "Question"]}>
+                    matchingLogEntries.length === 0 ? (
+                      <p role="status" className="px-4 py-5 text-sm text-stone-600">No students match “{search.trim()}”.</p>
+                    ) : <><AttemptTable label={label} columns={["Time", "Student", "Event", "Details", "Question"]}>
                       {logPage.items.map((entry) => (
                         <tr key={entry.id} role="row" className={rowClass}>
                           <AttemptCell label="Time"><time dateTime={entry.occurredAt}>{formatTimestamp(entry.occurredAt)}</time></AttemptCell>
-                          <AttemptStudent name={entry.studentName} detail={entry.attemptNumber > 0 ? `Attempt ${entry.attemptNumber}` : ""} />
+                          <AttemptStudent name={entry.studentName} detail={`${entry.studentIdNumber}${entry.attemptNumber > 0 ? ` · Attempt ${entry.attemptNumber}` : ""}`} />
                           <AttemptCell label="Event">
                             {entry.kind === "removal"
                               ? <span className="font-semibold text-red-700">Removed from exam</span>

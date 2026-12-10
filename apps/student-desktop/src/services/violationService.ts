@@ -2,7 +2,7 @@ import { supabase } from "./supabaseClient";
 import type { ViolationEvent } from "../types/violationEvent";
 
 // only these values are allowed by the violation_logs CHECK constraint
-type ViolationType = "alt_tab" | "windows" | "screenshot" | "copy_paste" | "disallowed_process";
+type ViolationType = "alt_tab" | "windows" | "screenshot" | "copy_paste" | "disallowed_process" | "f11" | "ctrl_m";
 
 // maps a raw key signal to the allowed enum value plus a readable detail
 function mapViolation(event: ViolationEvent): {
@@ -35,6 +35,10 @@ function mapViolation(event: ViolationEvent): {
       return { type: "copy_paste", details: "Ctrl+V (paste) pressed" };
     case "ctrl_x":
       return { type: "copy_paste", details: "Ctrl+X (cut) pressed" };
+    case "f11":
+      return { type: "f11", details: "F11 pressed" };
+    case "ctrl_m":
+      return { type: "ctrl_m", details: "Ctrl+M pressed" };
     default:
       // an unexpected value reached here — skip logging instead of crashing
       console.warn("[violationService] unrecognized violation:", event.violationType);
