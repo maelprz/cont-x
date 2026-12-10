@@ -4,6 +4,14 @@ The Windows x64 setup executable includes the app runtime, compiler, native modu
 
 Run the installed `ContxDesktop.exe --contx-check-setup` to check the compiler, native modules, and selected exam storage before starting an exam.
 
+### Publishing Windows updates
+
+Starting with 0.0.8, the setup wizard has a **Check for Updates** button. Users can reopen a copy of the 0.0.8 setup or any later setup to check online. Users on an older setup need a copy of 0.0.8 or later once to get the button. After installation, the wizard reminds users to restart Windows before opening Contx.
+
+Build the next version with `npm run dist:win --workspace=student-desktop` on Windows x64. Publish a GitHub Release in `maelprz/cont-x` with tag `v<version>` and mark it as the latest release. Upload the matching `Contx-Desktop-<version>-Setup-Windows-x64.exe` as a release asset. For example, use tag `v0.0.9` and file `Contx-Desktop-0.0.9-Setup-Windows-x64.exe`. Drafts and GitHub prereleases do not appear in the latest release feed. A release upload is separate from merging source to `main`.
+
+The button compares the release version with the setup and installed versions. After the user confirms, setup downloads the Windows x64 asset, verifies its SHA-256 against GitHub's asset digest, then opens the new installer. Existing local app data is preserved by setup.
+
 ### Development on Windows x64
 
 From the repository root, install dependencies and prepare the native files for this checkout.

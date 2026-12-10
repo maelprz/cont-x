@@ -63,7 +63,7 @@ contextBridge.exposeInMainWorld("ipcRenderer", {
   endExamAppCheck: () => ipcRenderer.send("end-exam-app-check"),
   checkOfflineExamStorage: (): Promise<boolean> =>
     invokeTracked("check-offline-exam-storage"),
-  prepareOfflineExam: (snapshot: OfflineExamSnapshot, accessToken: string): Promise<OfflineExamSnapshot> =>
+  prepareOfflineExam: (snapshot: OfflineExamSnapshot, accessToken: string): Promise<OfflineExamSnapshot | null> =>
     invokeTracked("prepare-offline-exam", snapshot, accessToken),
   loadOfflineExam: (
     key: OfflineAttemptKey,

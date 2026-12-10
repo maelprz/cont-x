@@ -1,9 +1,72 @@
 !ifndef BUILD_UNINSTALLER
   !include "WinMessages.nsh"
   !include "LogicLib.nsh"
+  !include "nsDialogs.nsh"
   !include "Win\COM.nsh"
   !include "Win\Propkey.nsh"
   !define MUI_CUSTOMFUNCTION_GUIINIT SetSetupWindowIcon
+
+  !macro customWelcomePage
+    Page custom ContxUpdatePage
+  !macroend
+
+  !macro customFinishPage
+    !define MUI_FINISHPAGE_TEXT "Contx Desktop has been installed. Please restart your computer before opening Contx Desktop."
+    !insertmacro MUI_PAGE_FINISH
+  !macroend
+
+  !macro customHeader
+  Function ContxUpdatePage
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+      Abort
+    ${EndIf}
+    !insertmacro MUI_HEADER_TEXT "Contx Desktop Setup" "Install Contx Desktop or check for a newer version."
+    ${NSD_CreateLabel} 0 4u 100% 24u "Click Next to continue with version ${VERSION} from this installer."
+    Pop $0
+    ${NSD_CreateButton} 0 36u 108u 16u "Check for Updates"
+    Pop $0
+    ${NSD_OnClick} $0 ContxCheckForUpdates
+    nsDialogs::Show
+  FunctionEnd
+
+  Function ContxCheckForUpdates
+    Pop $0 ; button handle
+    ReadRegStr $1 HKCU "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion"
+    ${If} $1 == ""
+      ReadRegStr $1 HKLM "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion"
+    ${EndIf}
+    ${If} $1 == ""
+      StrCpy $1 "0.0.0"
+    ${EndIf}
+    GetTempFileName $2
+    ${If} $2 == ""
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Could not create a temporary folder for the update."
+      Return
+    ${EndIf}
+    Delete "$2"
+    CreateDirectory "$2"
+    File /oname=$2\check-update.ps1 "${BUILD_RESOURCES_DIR}\check-update.ps1"
+    System::Call 'kernel32::GetCurrentProcessId() i.r3'
+    HideWindow
+    ClearErrors
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$2\check-update.ps1" -SetupVersion ${VERSION} -InstalledVersion "$1" -SetupProcessId $3' $4
+    ${If} ${Errors}
+      StrCpy $4 "1"
+    ${ElseIf} $4 == 20
+      Quit
+    ${EndIf}
+    Delete "$2\update.exe"
+    Delete "$2\check-update.ps1"
+    RMDir "$2"
+    ShowWindow $HWNDPARENT ${SW_SHOW}
+    BringToFront
+    ${If} $4 != 0
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The update check could not finish. You can still use this installer."
+    ${EndIf}
+  FunctionEnd
+  !macroend
 
   ; Scope the taskbar identity and its white icon to the setup window.
   !macro ContxSetTaskbarProperty ID VALUE

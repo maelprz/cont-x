@@ -76,11 +76,24 @@ export async function prepareOfflineExam(
   }
 
   const { data: { session }, error } = await supabase.auth.getSession();
-  if (error || !session) throw new Error('Reconnect and sign in to download the exam.');
-  return window.ipcRenderer.prepareOfflineExam({
+  const signInMessage = 'Reconnect and sign in with the same student account to download the exam.';
+  if (error || session?.user.id !== studentId) throw new Error(signInMessage);
+  const snapshot: OfflineExamSnapshot = {
     studentId, sessionId, examId: exam.id ?? undefined, title: exam.title ?? undefined,
     questions, rules, timing, timingReceivedAt,
-  }, session.access_token);
+  };
+  const download = (token: string) => window.ipcRenderer.prepareOfflineExam(snapshot, token).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : 'Could not download the exam. Try again.';
+    throw new Error(message.replace(/^Error invoking remote method 'prepare-offline-exam': (?:Error: )?/, ''));
+  });
+  const prepared = await download(session.access_token);
+  if (prepared) return prepared;
+
+  const { data, error: refreshError } = await supabase.auth.refreshSession();
+  if (refreshError || data.session?.user.id !== studentId) throw new Error(signInMessage);
+  const retried = await download(data.session.access_token);
+  if (!retried) throw new Error(signInMessage);
+  return retried;
 }
 
 export function finishOfflineExam(key: OfflineAttemptKey): void {
