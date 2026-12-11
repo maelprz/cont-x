@@ -22,14 +22,14 @@ export function ExamResultScreen({ examTitle, courseCode, completedDate, session
     if (origin === "dashboard") onReturnToDashboard?.();
     navigateTo(origin);
   };
-  const returnButton = <button type="button" onClick={returnToHistory} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-700 hover:bg-stone-200 focus-visible:outline-2 focus-visible:outline-blue-800">
+  const returnButton = <button type="button" onClick={returnToHistory} className="flex items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800">
     <ArrowLeft size={16} aria-hidden="true" />{origin === "archive" ? "Archive" : "Dashboard"}
   </button>;
 
   if (isLoading || error || !details) return (
     <div className="flex h-screen flex-col bg-[var(--bg-app)] text-stone-900 [&>header]:shrink-0">
       <AppHeader showSessionBadge={false} />
-      <main className="mx-auto w-full max-w-3xl p-5 sm:p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6">
         {returnButton}
         <div className="mt-8 rounded-xl border border-stone-200 bg-white p-6" role={error ? "alert" : "status"}>
           <p>{isLoading ? "Loading exam result…" : error ?? "Choose a completed exam from Dashboard or Archive."}</p>
@@ -52,35 +52,36 @@ export function ExamResultScreen({ examTitle, courseCode, completedDate, session
   const displayMetrics: ResultMetric[] = metrics ?? [
     { label: "Questions earning points", value: `${details.correctCount} of ${details.totalQuestions}`, subtext: "Includes questions with partial credit" },
     { label: "Time taken", value: formatDuration(timeTaken), subtext: `${details.durationMinutes} minutes allotted${details.overtimeSeconds > 0 ? ` · ${formatDuration(details.overtimeSeconds)} overtime` : ""}` },
+    { label: "Pass mark", value: hasPassMark ? `${details.passMark}%` : "None", subtext: hasPassMark ? "Minimum percentage to pass" : "No minimum pass mark" },
   ];
 
   return (
     <div className="flex h-screen flex-col overflow-y-auto bg-[var(--bg-app)] text-stone-900 [&>header]:shrink-0">
       <AppHeader showSessionBadge={false} />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 sm:px-8 sm:pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium uppercase tracking-widest text-stone-500">Completed assessment</p>
+      <main className="mx-auto w-full max-w-6xl px-4 pb-10 pt-4 sm:px-6">
+        <div className="flex justify-start">
           {returnButton}
         </div>
+        <div className="mx-auto max-w-3xl">
         <div className="mt-6 text-center">
-          <span className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${!hasPassMark || didPass ? "bg-[#e9eee3] text-[#36542b]" : "bg-red-50 text-red-800"}`}>
-            {!hasPassMark || didPass ? <CheckCircle2 size={15} aria-hidden="true" /> : <XCircle size={15} aria-hidden="true" />}
-            {!hasPassMark ? "Completed" : didPass ? "Passed" : "Not passed"}
-          </span>
-          <h1 className="mt-3 break-words text-2xl font-semibold">{examTitle ?? details.examTitle}</h1>
+          <h1 className="break-words text-2xl font-semibold">{examTitle ?? details.examTitle}</h1>
           <p className="mt-2 break-words text-sm text-stone-500">{courseCode ?? details.examCode} · {dateLabel}</p>
         </div>
-        <section aria-label="Final score" className="mx-auto mt-6 max-w-lg rounded-xl border border-stone-200 bg-white p-6 text-center sm:p-8">
-          <h2 className="text-xs font-medium uppercase tracking-widest text-stone-500">Final score</h2>
-          <p className="mt-3"><strong className="text-5xl font-semibold tracking-tight">{score}</strong><span className="ml-2 text-base text-stone-500">/ {maximum} points</span></p>
-          <p className="mt-3 text-sm text-stone-600">{Math.round(percentage)}% · {hasPassMark ? `Pass mark ${details.passMark}%` : "No minimum pass mark"}</p>
+        <section aria-label="Final score" className="relative mx-auto mt-6 max-w-lg rounded-xl border border-stone-200 bg-white p-6 text-center sm:p-8">
+          <span role="img" aria-label={!hasPassMark ? "Completed" : didPass ? "Passed" : "Not passed"}
+            className={`absolute right-4 top-4 ${!hasPassMark || didPass ? "text-[#36542b]" : "text-red-700"}`}>
+            {!hasPassMark || didPass ? <CheckCircle2 size={22} aria-hidden="true" /> : <XCircle size={22} aria-hidden="true" />}
+          </span>
+          <h2 className="px-5 text-xs font-medium uppercase tracking-widest text-stone-500">Final score</h2>
+          <p className="mt-3 text-5xl font-semibold tracking-tight">{Math.round(percentage)}%</p>
+          <p className="mt-3 text-sm text-stone-600">{score} / {maximum} points</p>
           <div role="meter" aria-label="Final score percentage" aria-valuemin={0} aria-valuemax={100}
             aria-valuenow={Math.max(0, Math.min(100, percentage))} aria-valuetext={`${score} of ${maximum} points`}
             className="mt-5 h-2 overflow-hidden rounded-full bg-stone-100">
             <div className={`h-full rounded-full ${!hasPassMark || didPass ? "bg-[#465a3b]" : "bg-red-700"}`} style={{ width: `${Math.max(0, Math.min(100, percentage))}%` }} />
           </div>
         </section>
-        <dl className="mx-auto my-7 grid max-w-lg grid-cols-1 gap-6 text-center sm:grid-cols-2">
+        <dl className="mx-auto my-7 grid grid-cols-1 gap-6 text-center sm:grid-cols-3">
           {displayMetrics.map(metric => <div key={metric.label} className="min-w-0">
             <dt className="text-xs text-stone-500">{metric.label}</dt>
             <dd className="mt-1 break-words text-lg font-semibold">{metric.value}</dd>
@@ -104,6 +105,7 @@ export function ExamResultScreen({ examTitle, courseCode, completedDate, session
           }} className="flex items-center justify-center gap-2 rounded-lg bg-[#101828] px-5 py-3 text-sm font-semibold text-white hover:bg-[#25334a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800">
             Start answer review <ArrowRight size={16} aria-hidden="true" />
           </button> : <p className="flex items-start justify-center gap-2 text-sm text-stone-600"><Lock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Your teacher has not enabled answer review for this exam.</p>}
+        </div>
         </div>
       </main>
     </div>

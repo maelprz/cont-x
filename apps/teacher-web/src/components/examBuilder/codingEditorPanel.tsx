@@ -1,5 +1,5 @@
 import { TeacherSelect } from "../shared/teacherSelect";
-import { Plus, Trash2, Eye, Settings, PlayCircle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Plus, Trash2, Eye, PlayCircle, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import type { CodingBuilderQuestion, CodingProgramType, TestCase } from "../../screens/examBuilder/examBuilderScreen.types";
 import { CodeEditor } from "./codeEditor";
 import { QuestionContentEditor } from "./questionContentEditor";
@@ -192,14 +192,6 @@ export function CodingEditorPanel({
           {isFunctionMode ? "Starter Code (Function to Implement)" : "Starter Code (Full Program)"}
         </label>
         <div className="rounded-xl overflow-hidden border" style={{ borderColor: "var(--color-base-300)" }}>
-          <div
-            className="flex flex-col items-end justify-between px-4 py-2 border-b"
-            style={{ backgroundColor: "var(--color-base-200)", borderColor: "var(--color-base-300)" }}
-          >
-            <button className="cursor-pointer border-none bg-transparent transition-opacity hover:opacity-60" style={{ color: "var(--color-base-content)", opacity: 0.5 }}>
-              <Settings size={14} />
-            </button>
-          </div>
           <CodeEditor value={question.starterCode} onChange={setStarterCode} height={180} />
         </div>
       </div>
