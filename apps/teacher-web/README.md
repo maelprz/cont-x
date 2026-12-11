@@ -2,7 +2,7 @@
 
 ## Question content
 
-In Exam Builder or Question Bank, the MCQ prompt has its own **Plain text / HTML** setting, and one shared **Answer options** format setting applies to every answer choice. New choices inherit that format. HTML mode provides formatting tools, a live preview, tables, a static SVG diagram template, and embedded PNG/JPEG/GIF/WebP image uploads up to 500 KB each. Enter a diagram description before choosing an image. Embedded diagrams remain available offline; scripts, styling, links and external image resources are excluded from rendering. Switching answers back to plain text asks once before removing formatting and diagrams from all choices; the prompt is unaffected.
+In Exam Builder or Question Bank, the MCQ prompt has its own **Plain text / HTML** setting, and one shared **Answer options** format setting applies to every answer choice. New choices inherit that format. HTML mode uses Monaco for source editing with syntax highlighting and a live preview. Add diagram markup directly in the editor. Headings, separators, tables, static SVG diagrams and safe inline presentation styles render consistently in the preview and student app. Embedded diagrams remain available offline; scripts, page-level styles, positioning over app controls, links and external resources are excluded. Switching answers back to plain text asks once before removing formatting and diagrams from all choices; the prompt is unaffected.
 
 Publish HTML questions together with the updated student desktop renderer. Existing plain-text questions keep literal markup characters and require no conversion. Content is stored in existing text fields with a version marker; no database migration is required.
 

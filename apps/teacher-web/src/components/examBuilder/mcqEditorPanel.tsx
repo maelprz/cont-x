@@ -2,6 +2,7 @@ import { Plus, X, CircleDot, Circle } from "lucide-react";
 import { useState } from "react";
 import type { MCQBuilderQuestion } from "../../screens/examBuilder/examBuilderScreen.types";
 import { QuestionContentEditor } from "./questionContentEditor";
+import { ContentFormatToggle } from './contentFormatToggle';
 import { ExamConfirmDialog } from "../examLibrary/examDialog";
 import { isHtmlContent, questionContentText, toHtmlContent, withHtmlContent } from '../../../../../packages/shared/richContent';
 
@@ -111,14 +112,11 @@ export function MCQEditorPanel({
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] font-medium">Answer options</p>
-          <div role="group" aria-label="Answer options format" className="flex gap-1 rounded-lg bg-stone-100 p-1">
-            {['Plain text', 'HTML'].map((label, index) => <button key={label} type="button" aria-pressed={answersHtml === Boolean(index)}
-              className={`rounded-md px-2 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-[#465a3b] ${answersHtml === Boolean(index) ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}
-              onClick={() => {
-                if (index && !answersHtml) { setEmptyFormat({ questionId: question.id, html: true }); onChange({ ...question, options: question.options.map(option => ({ ...option, text: toHtmlContent(option.text) })) }); }
-                else if (!index && answersHtml) setPlainConversionFor(question.id);
-              }}>{label}</button>)}
-          </div>
+          <ContentFormatToggle label="Answer options format" value={answerFormat}
+            onChange={next => {
+              if (next === 'html' && !answersHtml) { setEmptyFormat({ questionId: question.id, html: true }); onChange({ ...question, options: question.options.map(option => ({ ...option, text: toHtmlContent(option.text) })) }); }
+              else if (next === 'plain' && answersHtml) setPlainConversionFor(question.id);
+            }} />
           <p className="w-full text-xs text-stone-500">One format applies to all answer choices.</p>
         </div>
         <div className="flex flex-col gap-2.5">

@@ -83,6 +83,9 @@ function OutputPanel({
   const helpId = useId();
   const activeResult = codeResult ?? testsResult;
   const activeLabel = codeResult ? 'Run Code Result' : testsResult ? 'Run Tests Result' : null;
+  const codeHelp = `Checks all cases, including hidden cases. ${checkPenaltyPerAttempt > 0
+    ? `Each compiled check that fails any case deducts ${checkPenaltyPerAttempt} ${checkPenaltyPerAttempt === 1 ? 'point' : 'points'} from this question, down to zero. Compilation errors have no penalty.`
+    : 'No code-check penalty.'}`;
 
   return (
     <div className="bg-white flex-shrink-0">
@@ -95,20 +98,23 @@ function OutputPanel({
         >
           <span className="h-[2px] w-8 rounded-full bg-stone-400 opacity-40 group-hover:opacity-100 transition-opacity duration-150" />
         </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-y border-stone-200 bg-[#f8f8f8] px-4 py-1.5">
-        <button type="button" onClick={onRunTests} disabled={isRunning} aria-describedby={helpId}
+      <div className="flex shrink-0 flex-wrap items-start gap-x-5 gap-y-2 border-y border-stone-200 bg-[#f8f8f8] px-4 py-2">
+        <div className="min-w-0 space-y-1">
+        <button type="button" onClick={onRunTests} disabled={isRunning} aria-describedby={`${helpId}-tests`}
           className="cursor-pointer rounded-lg border border-[var(--border-primary)] bg-transparent px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[#465a3b] disabled:cursor-not-allowed disabled:opacity-50">
           Run Tests
         </button>
-        <button type="button" onClick={onRunCode} disabled={isRunning} aria-describedby={helpId}
+        <p id={`${helpId}-tests`} className="text-[11px] text-stone-600">Visible cases · No penalty</p>
+        </div>
+        <div className="min-w-0 space-y-1">
+        <button type="button" onClick={onRunCode} disabled={isRunning} aria-describedby={`${helpId}-code`} title={codeHelp}
           className="cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[image:var(--button-gradient)] px-2.5 py-1 text-xs font-semibold text-[var(--button-gradient-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#465a3b] disabled:cursor-not-allowed disabled:opacity-50">
           Run Code
         </button>
-        <div id={helpId} className="basis-full space-y-1 text-xs leading-relaxed text-stone-600">
-          <p><strong>Run Tests:</strong> visible cases only. No penalty.</p>
-          <p><strong>Run Code:</strong> all cases, including hidden cases. {checkPenaltyPerAttempt > 0
-            ? <>Each compiled check that does not pass all cases deducts <strong>{checkPenaltyPerAttempt} {checkPenaltyPerAttempt === 1 ? 'point' : 'points'}</strong> from this question, down to zero. Compilation errors have no penalty.</>
-            : 'No code-check penalty (0 points) is set for this question.'}</p>
+        <p className="text-[11px] text-stone-600">All cases · {checkPenaltyPerAttempt > 0
+          ? `−${checkPenaltyPerAttempt} ${checkPenaltyPerAttempt === 1 ? 'pt' : 'pts'}/failed check`
+          : 'No penalty'}</p>
+        <span id={`${helpId}-code`} className="sr-only">{codeHelp}</span>
         </div>
       </div>
 

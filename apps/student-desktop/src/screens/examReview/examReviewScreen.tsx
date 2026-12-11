@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check, X, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { AppHeader } from "../../components/layout/appHeader";
 import { MultipleChoiceOptions } from "../../components/examQuestion/multipleChoiceOptions";
 import { QuestionContent } from "../../components/examQuestion/questionContent";
@@ -88,6 +88,16 @@ function SessionAnswerReview({ sessionId }: { sessionId: string | null }) {
   const items = allowed && review?.keysRevealed ? review.items : [];
   const index = Math.min(questionIndex, Math.max(0, items.length - 1));
   const item = items[index];
+  const sections: { title: string; start: number; questions: { question: ReviewItem; position: number }[] }[] = [];
+  items.forEach((question, position) => {
+    const title = question.sectionTitle?.trim() || "Other questions";
+    let section = sections[sections.length - 1];
+    if (!section || section.title !== title) {
+      section = { title, start: position, questions: [] };
+      sections.push(section);
+    }
+    section.questions.push({ question, position });
+  });
   const questionHeading = useRef<HTMLHeadingElement>(null);
   const detailPane = useRef<HTMLElement>(null);
   const focusQuestion = useRef(false);
@@ -114,10 +124,9 @@ function SessionAnswerReview({ sessionId }: { sessionId: string | null }) {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <header className="mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => navigateTo("examResult")} className={navigationButton}><ArrowLeft size={16} aria-hidden="true" />Results</button>
+            <button type="button" onClick={() => navigateTo(reviewOrigin)} className={navigationButton}><ArrowLeft size={16} aria-hidden="true" />{reviewOrigin === "archive" ? "Archive" : "Dashboard"}</button>
             <h1 className="text-lg font-semibold">Answer review</h1>
           </div>
-          <button type="button" onClick={() => navigateTo(reviewOrigin)} className="rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-200">Return to {reviewOrigin === "archive" ? "Archive" : "Dashboard"}</button>
           {details && <div className="flex w-full flex-wrap items-baseline justify-between gap-2 text-sm">
             <p className="min-w-0 break-words font-medium">{details.examTitle}</p>
             <p className="shrink-0 text-stone-500">{details.finalScore} / {details.maxScore} points · Read only</p>
@@ -126,13 +135,21 @@ function SessionAnswerReview({ sessionId }: { sessionId: string | null }) {
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 pb-5 sm:px-6 md:min-h-0 md:flex-row">
         {items.length > 0 && <aside aria-label="Review questions" className="w-full shrink-0 rounded-xl border border-stone-200 bg-white p-3 md:w-60 md:overflow-y-auto">
           <h2 className="mb-3 px-2 text-sm font-semibold">Questions</h2>
-          <nav aria-label="Choose a question" className="flex max-h-48 flex-col gap-1 overflow-y-auto md:max-h-none md:overflow-visible">
-            {items.map((question, position) => <button key={question.key} type="button"
+          <nav aria-label="Choose a question" className="flex max-h-48 flex-col gap-3 overflow-y-auto md:max-h-none md:overflow-visible">
+            {sections.map(section => <details open key={section.start} aria-label={section.title} className="group border-t border-stone-200 pt-3 first:border-0 first:pt-0">
+              <summary className="mb-2 flex cursor-pointer list-none items-center justify-between gap-2 rounded px-2 py-1 text-xs font-semibold text-stone-600 focus-visible:outline-2 focus-visible:outline-blue-800 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 break-words">{section.title}</span>
+                <ChevronDown size={14} aria-hidden="true" className="shrink-0 -rotate-90 group-open:rotate-0" />
+              </summary>
+              <div className="flex flex-col gap-1">
+              {section.questions.map(({ question, position }) => <button key={question.key} type="button"
               aria-current={position === index ? "true" : undefined} onClick={() => selectQuestion(position)}
               className={`flex w-full items-start justify-between gap-3 rounded-lg px-3 py-3 text-left text-xs focus-visible:outline-2 focus-visible:outline-blue-800 ${position === index ? "bg-blue-50 font-semibold text-blue-900" : "text-stone-600 hover:bg-stone-50"}`}>
               <span className="min-w-0 break-words">{position + 1}. {question.title || "Untitled question"}</span>
               <span className="shrink-0 tabular-nums">{question.score} / {question.maxPoints}</span>
-            </button>)}
+              </button>)}
+              </div>
+            </details>)}
           </nav>
         </aside>}
         <main ref={detailPane} aria-label="Answer details" className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white p-4 sm:p-6 md:overflow-y-auto">
