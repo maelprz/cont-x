@@ -7,22 +7,38 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $installer = Join-Path $PSScriptRoot 'update.exe'
+$versionFile = Join-Path $PSScriptRoot 'update-version.txt'
 $title = 'Cont/x Desktop Updates'
 $upToDate = 'Your Cont/x Desktop is up to date. Click Next in Setup if you want to continue.'
 Add-Type -AssemblyName System.Windows.Forms
 
 if ($Install) {
+    $completed = $false
     try {
+        $version = [version] [IO.File]::ReadAllText($versionFile)
+        $namedInstaller = Join-Path $PSScriptRoot "Contx-Desktop-$version-Setup-Windows-x64.exe"
+        Move-Item -LiteralPath $installer -Destination $namedInstaller
+        $installer = $namedInstaller
         $originalSetup = Get-Process -Id $SetupProcessId -ErrorAction SilentlyContinue
-        if ($originalSetup -and !$originalSetup.WaitForExit(15000)) {
-            throw 'The previous setup is still open.'
+        if ($originalSetup) {
+            try {
+                if (!$originalSetup.WaitForExit(30000)) { throw 'The previous setup is still open.' }
+            } catch {
+                if (Get-Process -Id $SetupProcessId -ErrorAction SilentlyContinue) { throw }
+            }
         }
-        Start-Process -FilePath $installer -Wait
+        $update = Start-Process -FilePath $installer -WorkingDirectory $PSScriptRoot -PassThru
+        $update.WaitForExit()
+        if ($update.ExitCode -ne 0) { throw "The new installer exited with code $($update.ExitCode)." }
+        $completed = $true
     } catch {
-        [void] [Windows.Forms.MessageBox]::Show('Could not open the update. Please reopen setup and try again.', $title)
+        [void] [Windows.Forms.MessageBox]::Show("The update was downloaded. Close any open Cont/x setup windows, then run the saved installer manually.`r`n`r`n$installer`r`n`r`n$($_.Exception.Message)", $title)
     } finally {
-        Remove-Item -LiteralPath $installer, $PSCommandPath -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $PSScriptRoot -ErrorAction SilentlyContinue
+        if ($completed) { Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue }
+        Remove-Item -LiteralPath $versionFile, $PSCommandPath -Force -ErrorAction SilentlyContinue
+        if ($completed) {
+            try { [IO.Directory]::Delete($PSScriptRoot) } catch { }
+        }
     }
     return
 }
@@ -58,14 +74,19 @@ try {
 
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $installer -TimeoutSec 900
-    if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $expectedHash) {
+    $stream = [IO.File]::OpenRead($installer)
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+        $actualHash = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '')
+    } finally {
+        $stream.Dispose()
+        $sha256.Dispose()
+    }
+    if ($actualHash -ine $expectedHash) {
         throw 'The downloaded installer failed its checksum check.'
     }
 
-    # Let the original setup exit and release its single-instance lock before starting the verified file.
-    Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -WorkingDirectory "$env:SystemRoot" -ArgumentList @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Install', '-SetupProcessId', $SetupProcessId
-    )
+    [IO.File]::WriteAllText($versionFile, $version.ToString())
     exit 20
 } catch {
     $response = $_.Exception.Response
