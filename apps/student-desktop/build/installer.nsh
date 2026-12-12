@@ -62,9 +62,18 @@
     nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$2\check-update.ps1" -SetupVersion ${VERSION} -InstalledVersion "$1" -SetupProcessId $3'
     Pop $4
     ${If} $4 == 20
-      Quit
+      ; Start the worker only after nsExec closes its download process and pipes.
+      ClearErrors
+      ExecShell "open" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$2\check-update.ps1" -Install -SetupProcessId $3' SW_HIDE
+      ${IfNot} ${Errors}
+        Quit
+      ${EndIf}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The update was downloaded. Close this setup window, then run the saved installer at:$\r$\n$2\update.exe"
+      StrCpy $4 0
+    ${Else}
+      Delete "$2\update.exe"
     ${EndIf}
-    Delete "$2\update.exe"
+    Delete "$2\update-version.txt"
     Delete "$2\check-update.ps1"
     RMDir "$2"
     ${NSD_SetText} $0 "Check for Updates"
