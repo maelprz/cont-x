@@ -10,9 +10,10 @@ export class OfflineExamSessionExpired extends Error {}
 
 // These are the app's build-time public project settings. Tokens stay in memory.
 export async function prepareOfflineExam(snapshot: OfflineExamSnapshot, accessToken: string): Promise<OfflineExamSnapshot> {
-  const url = process.env.CONTX_SUPABASE_URL;
+  const url = process.env.CONTX_SUPABASE_URL?.replace(/\/+$/, '');
   const apikey = process.env.CONTX_SUPABASE_ANON_KEY;
-  if (!url || !apikey || !accessToken) throw new Error('Reconnect and sign in to download the exam.');
+  if (!url || !apikey) throw new Error('This build is missing its exam download settings. Ask your exam administrator for help.');
+  if (!accessToken) throw new OfflineExamSessionExpired();
   const headers = { apikey, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
   const userResponse = await trackedNativeFetch(`${url}/auth/v1/user`, { headers, signal: AbortSignal.timeout(15000) })
     .catch(() => { throw new Error('Could not verify your sign-in. Check your connection and retry the exam download.'); });

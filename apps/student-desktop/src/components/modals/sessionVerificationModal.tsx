@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SessionVerificationModalProps, VerificationStatus } from './sessionVerificationModal.types';
 import { verifySessionCode } from '../../services/examService';
-import { prepareOfflineExam } from '../../services/offlineExamService';
+import { prepareOfflineExam, requireExamSession } from '../../services/offlineExamService';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useExamSessionStore } from '../../stores/useExamSessionStore';
 import { autoCloseDisallowedApps } from '../../../shared/examAppPolicy';
@@ -111,6 +111,7 @@ export function SessionVerificationModal({
     try {
       if (!studentId) throw new Error('Sign in again before starting the exam.');
 
+      if (!verifiedSessionId.current) await requireExamSession(studentId);
       const sessionId = verifiedSessionId.current ?? (await verifySessionCode(examId, code)).sessionId;
       verifiedSessionId.current = sessionId;
       setStatus('saving_exam');

@@ -7,7 +7,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $installer = Join-Path $PSScriptRoot 'update.exe'
-$title = 'Contx Desktop Updates'
+$title = 'Cont/x Desktop Updates'
+$upToDate = 'Your Cont/x Desktop is up to date. Click Next in Setup if you want to continue.'
 Add-Type -AssemblyName System.Windows.Forms
 
 if ($Install) {
@@ -26,6 +27,7 @@ if ($Install) {
     return
 }
 
+$release = $null
 try {
     $currentVersion = $SetupVersion
     $localVersion = $null
@@ -33,7 +35,6 @@ try {
         $currentVersion = $localVersion
     }
 
-    Write-Host 'Checking for Contx Desktop updates...'
     $repo = 'maelprz/cont-x'
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers @{ Accept = 'application/vnd.github+json' } -TimeoutSec 20
     if ($release.tag_name -cnotmatch '^v(\d+\.\d+\.\d+)$') {
@@ -41,7 +42,7 @@ try {
     }
     $version = [version] $Matches[1]
     if ($version -le $currentVersion) {
-        [void] [Windows.Forms.MessageBox]::Show("No newer Contx Desktop release is available than $currentVersion.", $title)
+        [void] [Windows.Forms.MessageBox]::Show($upToDate, $title)
         exit 0
     }
 
@@ -52,10 +53,10 @@ try {
         throw 'The release does not contain a verifiable Windows x64 installer.'
     }
     $expectedHash = $Matches[1]
-    $choice = [Windows.Forms.MessageBox]::Show("Version $version is available. Download and open its installer now?", $title, 'YesNo', 'Question')
+    $choice = [Windows.Forms.MessageBox]::Show("A new update is available for Cont/x Desktop (version $version). Would you like to install it?", $title, 'YesNo', 'Question')
     if ($choice -ne 'Yes') { exit 0 }
 
-    Write-Host "Downloading Contx Desktop $version..."
+    $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $installer -TimeoutSec 900
     if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $expectedHash) {
         throw 'The downloaded installer failed its checksum check.'
@@ -68,8 +69,8 @@ try {
     exit 20
 } catch {
     $response = $_.Exception.Response
-    $message = if ($response -and [int] $response.StatusCode -eq 404) {
-        'There is no published Contx Desktop update available. You can continue with this setup.'
+    $message = if (!$release -and $response -and [int] $response.StatusCode -eq 404) {
+        $upToDate
     } else {
         'Could not verify or download a Contx Desktop update. Check your connection and try again. You can continue with this setup.'
     }

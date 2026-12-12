@@ -129,10 +129,19 @@ async function readFunctionError(error: unknown): Promise<string> { // same idea
 } // end of readFunctionError
 
 // sends the new password to the server, which changes it and clears the flag
-export async function completePasswordChange(newPassword: string): Promise<void> { // used by the first-login modal
+export async function completePasswordChange(newPassword: string, student: Pick<AuthUser, 'id' | 'email'>): Promise<void> {
   const { data, error } = await supabase.functions.invoke("complete-password-change", { // the same function teacher-web uses
     body: { newPassword }, // only the new password; the account comes from the login token
   }); // end of the call
   if (error) throw new Error(await readFunctionError(error)); // show the server's own message, for example "too weak"
   if (data?.error) throw new Error(data.error); // a 200 reply that still carries an error
-} // end of completePasswordChange
+
+  // Changing the password can revoke the session that authorized the request.
+  const { data: signIn, error: signInError } = await supabase.auth.signInWithPassword({
+    email: student.email,
+    password: newPassword,
+  });
+  if (signInError || signIn.user?.id !== student.id) {
+    throw new Error('Your password was changed. Sign out and sign in with your new password to continue.');
+  }
+}

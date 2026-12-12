@@ -11,11 +11,19 @@
   !macroend
 
   !macro customFinishPage
-    !define MUI_FINISHPAGE_TEXT "Contx Desktop has been installed. Please restart your computer before opening Contx Desktop."
+    !define MUI_PAGE_CUSTOMFUNCTION_PRE ContxShowRestartOptions
+    !define MUI_FINISHPAGE_TEXT_REBOOT "Cont/x Desktop was installed successfully.$\r$\n$\r$\nPlease restart your computer before opening Cont/x Desktop."
+    !define MUI_FINISHPAGE_TEXT_REBOOTNOW "Restart now"
+    !define MUI_FINISHPAGE_TEXT_REBOOTLATER "Restart later"
+    !define MUI_FINISHPAGE_REBOOTLATER_DEFAULT
     !insertmacro MUI_PAGE_FINISH
   !macroend
 
   !macro customHeader
+  Function ContxShowRestartOptions
+    SetRebootFlag true
+  FunctionEnd
+
   Function ContxUpdatePage
     nsDialogs::Create 1018
     Pop $0
@@ -49,18 +57,18 @@
     CreateDirectory "$2"
     File /oname=$2\check-update.ps1 "${BUILD_RESOURCES_DIR}\check-update.ps1"
     System::Call 'kernel32::GetCurrentProcessId() i.r3'
-    HideWindow
-    ClearErrors
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$2\check-update.ps1" -SetupVersion ${VERSION} -InstalledVersion "$1" -SetupProcessId $3' $4
-    ${If} ${Errors}
-      StrCpy $4 "1"
-    ${ElseIf} $4 == 20
+    EnableWindow $0 0
+    ${NSD_SetText} $0 "Checking for updates..."
+    nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$2\check-update.ps1" -SetupVersion ${VERSION} -InstalledVersion "$1" -SetupProcessId $3'
+    Pop $4
+    ${If} $4 == 20
       Quit
     ${EndIf}
     Delete "$2\update.exe"
     Delete "$2\check-update.ps1"
     RMDir "$2"
-    ShowWindow $HWNDPARENT ${SW_SHOW}
+    ${NSD_SetText} $0 "Check for Updates"
+    EnableWindow $0 1
     BringToFront
     ${If} $4 != 0
       MessageBox MB_OK|MB_ICONEXCLAMATION "The update check could not finish. You can still use this installer."
