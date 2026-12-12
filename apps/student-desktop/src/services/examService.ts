@@ -1,6 +1,14 @@
 import { supabase } from "./supabaseClient"; // shared Supabase client, never create a new one
 import { useExamSessionStore } from '../stores/useExamSessionStore';
 
+export class ExamSessionAuthError extends Error {}
+
+function examSessionRequestError(error: { message: string; code: string }, status: number): Error {
+  return status === 401 || error.code === '28000'
+    ? new ExamSessionAuthError(error.message)
+    : new Error(error.message);
+}
+
 // Shape of the exam row we get back after a successful lookup.
 export interface ExamLookupResult {
   id: string;
@@ -128,9 +136,9 @@ export async function getSessionTiming(
   signal?: AbortSignal,
 ): Promise<SessionTiming> {
   const request = supabase.rpc("get_session_timing", { p_session_id: sessionId });
-  const { data, error } = await (signal ? request.abortSignal(signal) : request);
-  if (error || !data)
-    throw new Error(error?.message ?? "Exam timing not found.");
+  const { data, error, status } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw examSessionRequestError(error, status);
+  if (!data) throw new Error("Exam timing not found.");
   return data as SessionTiming;
 }
 
@@ -240,11 +248,11 @@ function mapToMonacoLanguage(programType: string | undefined): string {
 export async function getSessionQuestions(
   sessionId: string, // which attempt's questions to load
 ): Promise<FetchedQuestion[]> {
-  const { data, error } = await supabase.rpc("get_session_questions", {
+  const { data, error, status } = await supabase.rpc("get_session_questions", {
     p_session_id: sessionId, // matches the SQL function's only parameter
   });
 
-  if (error) throw new Error(error.message); // bubble up, let the hook decide the message
+  if (error) throw examSessionRequestError(error, status);
 
   // Reshape each raw item into the flat FetchedQuestion shape the UI expects.
   return ((data ?? []) as any[]).map((row: any) => {
@@ -352,7 +360,7 @@ export interface SessionRules {
 export async function getSessionRules(
   sessionId: string,
 ): Promise<SessionRules> {
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from("exam_sessions")
     .select(
       "class_exams ( sequential, allow_review, allow_overtime, overtime_policy, answer_change_deduction, display_at, starts_at, ends_at, max_attempts, pass_mark, randomize_order )",
@@ -360,7 +368,7 @@ export async function getSessionRules(
     .eq("id", sessionId)
     .single();
 
-  if (error) throw new Error(error.message); // let the hook decide what to do
+  if (error) throw examSessionRequestError(error, status);
 
   const rules = unwrapOne(data.class_exams as any) as any; // same array-or-object quirk as elsewhere
   if (!rules) throw new Error("Exam settings not found.");

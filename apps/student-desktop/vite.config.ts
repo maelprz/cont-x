@@ -63,6 +63,9 @@ export default defineConfig(async ({ mode, command, isPreview }) => {
   // Main-process storage settings stay out of the renderer's VITE_* variables.
   const localEnv = loadEnv(mode, __dirname, ['CONTX_MYSQL_', 'CONTX_OFFLINE_STORAGE'])
   const publicEnv = loadEnv(mode, __dirname, 'VITE_SUPABASE_')
+  if (command === 'build' && (!publicEnv.VITE_SUPABASE_URL?.trim() || !publicEnv.VITE_SUPABASE_ANON_KEY?.trim())) {
+    throw new Error('Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY before building Cont/x Desktop.')
+  }
   for (const [key, value] of Object.entries(localEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }

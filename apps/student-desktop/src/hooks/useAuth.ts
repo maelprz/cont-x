@@ -40,8 +40,9 @@ export function useAuth(): UseAuthReturn {
   }
 
   async function changePassword(newPassword: string) { // runs when the modal is submitted
-    await completePasswordChangeService(newPassword); // throws if the server refuses, so the modal can show the message
-    if (user) setUser({ ...user, mustChangePassword: false }); // the flag is now false on the server, so match it locally and the modal closes
+    if (!user) throw new Error('Sign in again before changing your password.');
+    await completePasswordChangeService(newPassword, user);
+    setUser({ ...user, mustChangePassword: false });
   } // end of changePassword
 
   return { user, isLoading, login, logout, changePassword };

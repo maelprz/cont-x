@@ -1,9 +1,19 @@
-import { getSessionQuestions, getSessionRules, getSessionTiming } from "./examService";
+import { ExamSessionAuthError, getSessionQuestions, getSessionRules, getSessionTiming } from "./examService";
 import { supabase } from './supabaseClient';
 import type { AuthUser } from "./authService";
 import type { OfflineExamSnapshot, OfflineAttemptKey } from "../types/offlineExam";
 
 const resumeKey = "contx-active-offline-attempt";
+const examSignInMessage = 'Your session expired. Sign in again with the same student account, then reopen this exam.';
+
+export async function requireExamSession(studentId: string, refresh = false) {
+  const { data: { session }, error } = await (refresh ? supabase.auth.refreshSession() : supabase.auth.getSession());
+  if (error && (error.name === 'AuthRetryableFetchError' || (error.status ?? 0) >= 500)) {
+    throw new Error('Could not verify your sign-in. Check your connection and try again.');
+  }
+  if (error || session?.user.id !== studentId) throw new Error(examSignInMessage);
+  return session;
+}
 
 export function rememberOfflineAttempt(user: AuthUser, sessionId: string) {
   localStorage.setItem(resumeKey, JSON.stringify({ user, sessionId }));
@@ -55,6 +65,29 @@ export async function prepareOfflineExam(
   classExamId: string,
   exam: { id: string | null; title: string | null },
 ): Promise<OfflineExamSnapshot> {
+  const session = await requireExamSession(studentId);
+  try {
+    return await downloadOfflineExam(studentId, sessionId, classExamId, exam, session.access_token);
+  } catch (error) {
+    if (!(error instanceof ExamSessionAuthError)) throw error;
+  }
+
+  const refreshed = await requireExamSession(studentId, true);
+  try {
+    return await downloadOfflineExam(studentId, sessionId, classExamId, exam, refreshed.access_token);
+  } catch (error) {
+    if (error instanceof ExamSessionAuthError) throw new Error(examSignInMessage);
+    throw error;
+  }
+}
+
+async function downloadOfflineExam(
+  studentId: string,
+  sessionId: string,
+  classExamId: string,
+  exam: { id: string | null; title: string | null },
+  accessToken: string,
+): Promise<OfflineExamSnapshot> {
   const [questions, rules, { timing, timingReceivedAt }] = await Promise.all([
     getSessionQuestions(sessionId),
     getSessionRules(sessionId),
@@ -75,25 +108,16 @@ export async function prepareOfflineExam(
     throw new Error("This exam attempt is no longer active.");
   }
 
-  const { data: { session }, error } = await supabase.auth.getSession();
-  const signInMessage = 'Reconnect and sign in with the same student account to download the exam.';
-  if (error || session?.user.id !== studentId) throw new Error(signInMessage);
   const snapshot: OfflineExamSnapshot = {
     studentId, sessionId, examId: exam.id ?? undefined, title: exam.title ?? undefined,
     questions, rules, timing, timingReceivedAt,
   };
-  const download = (token: string) => window.ipcRenderer.prepareOfflineExam(snapshot, token).catch((error: unknown) => {
+  const prepared = await window.ipcRenderer.prepareOfflineExam(snapshot, accessToken).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Could not download the exam. Try again.';
     throw new Error(message.replace(/^Error invoking remote method 'prepare-offline-exam': (?:Error: )?/, ''));
   });
-  const prepared = await download(session.access_token);
-  if (prepared) return prepared;
-
-  const { data, error: refreshError } = await supabase.auth.refreshSession();
-  if (refreshError || data.session?.user.id !== studentId) throw new Error(signInMessage);
-  const retried = await download(data.session.access_token);
-  if (!retried) throw new Error(signInMessage);
-  return retried;
+  if (!prepared) throw new ExamSessionAuthError(examSignInMessage);
+  return prepared;
 }
 
 export function finishOfflineExam(key: OfflineAttemptKey): void {
