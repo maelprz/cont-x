@@ -13,11 +13,13 @@ export function FilterColumns({ first, second }: { first: ReactNode; second: Rea
   );
 }
 
-export function FilterPopover({ label, activeCount, onClear, disabled, children }: {
+export function FilterPopover({ label, activeCount, onClear, disabled, compact = false, showClear = true, children }: {
   label: string;
   activeCount: number;
   onClear: () => void;
   disabled?: boolean;
+  compact?: boolean;
+  showClear?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
@@ -29,7 +31,7 @@ export function FilterPopover({ label, activeCount, onClear, disabled, children 
     const popup = popover.current;
     if (!button || !popup) return;
     const rect = button.getBoundingClientRect();
-    const width = Math.min(480, window.innerWidth - 16);
+    const width = Math.min(compact ? 184 : 480, window.innerWidth - 16);
     const below = window.innerHeight - rect.bottom - 14;
     const above = rect.top - 14;
     const flip = below < 224 && above > below;
@@ -60,12 +62,12 @@ export function FilterPopover({ label, activeCount, onClear, disabled, children 
         {activeCount > 0 && <span aria-hidden="true" className="tabular-nums">{activeCount}</span>}
       </button>
       <div ref={popover} id={id} popover="auto" role="group" aria-label={label} onBeforeToggle={positionPopover}
-        className="fixed inset-auto m-0 max-w-[calc(100%-1rem)] overflow-y-auto rounded-lg border border-[var(--color-base-300)] bg-[var(--color-base-100)] p-3 text-sm text-[var(--color-base-content)] shadow-lg">
+        className={`fixed inset-auto m-0 max-w-[calc(100%-1rem)] overflow-y-auto rounded-lg border border-[var(--color-base-300)] bg-[var(--color-base-100)] ${compact ? "p-2" : "p-3"} text-sm text-[var(--color-base-content)] shadow-lg`}>
         {children}
-        <div className="mt-2 flex justify-end border-t border-[var(--color-base-300)] pt-2">
+        {showClear && <div className="mt-2 flex justify-end border-t border-[var(--color-base-300)] pt-2">
           <button type="button" className={examSecondary} disabled={disabled || activeCount === 0}
             onClick={onClear}>Clear filters</button>
-        </div>
+        </div>}
       </div>
     </>
   );

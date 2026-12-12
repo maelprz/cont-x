@@ -6,6 +6,7 @@ import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { MovementHistoryModal } from "../../components/studentMonitoring/movementHistoryModal";
 import { Pagination } from "../../components/shared/pagination";
 import { StudentSearchInput } from "../../components/shared/studentSearchInput";
+import type { StudentSortBy } from "../../components/shared/studentSearchInput";
 import { usePagination } from "../../hooks/usePagination";
 import { useStudentMonitoring } from "../../hooks/useStudentMonitoring";
 import { useRouterLogic } from "../../router/routerLogic";
@@ -63,12 +64,14 @@ export function StudentMonitoringScreen() {
   const { rows, header, isLoading, error, refetch, lastRefreshedAt, summary } = useStudentMonitoring(classExamId);
   const [historyTarget, setHistoryTarget] = useState<{ studentId: string; studentName: string } | null>(null);
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<StudentSortBy>("name");
   const normalizedSearch = search.trim().toLowerCase();
-  const matchingRows = rows.filter((row) =>
-    row.studentName.toLowerCase().includes(normalizedSearch) ||
-    row.studentIdNumber.toLowerCase().includes(normalizedSearch),
-  );
-  const rosterPage = usePagination(matchingRows, 10, `${classExamId ?? ""}:${normalizedSearch}`);
+  const matchingRows = rows
+    .filter((row) => row.studentName.toLowerCase().includes(normalizedSearch) || row.studentIdNumber.toLowerCase().includes(normalizedSearch))
+    .sort((a, b) => sortBy === "name"
+      ? a.studentName.localeCompare(b.studentName, undefined, { sensitivity: "base" })
+      : a.studentIdNumber.localeCompare(b.studentIdNumber, undefined, { numeric: true, sensitivity: "base" }));
+  const rosterPage = usePagination(matchingRows, 10, `${classExamId ?? ""}:${normalizedSearch}:${sortBy}`);
   const hasRoster = classExamId !== null && rows.length > 0;
   const emptyMessage = classExamId === null
     ? "No class exam selected. Open Student Monitoring from a class exam."
@@ -85,7 +88,7 @@ export function StudentMonitoringScreen() {
         <TeacherHeader title="Student Monitoring" />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-8 sm:py-6">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="sticky top-0 z-20 -mx-4 -mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[var(--color-base-200)] px-4 py-3 sm:-mx-8 sm:px-8">
               <button type="button" className={examSecondary} onClick={() => navigateTo(returnScreen)}>
                 <ArrowLeft size={15} aria-hidden="true" /> Back to {returnLabel}
               </button>
@@ -126,7 +129,7 @@ export function StudentMonitoringScreen() {
             <section aria-labelledby="class-roster-heading" className="@container min-w-0 overflow-hidden rounded-xl border border-[var(--color-base-300)] bg-[var(--color-base-100)]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-base-300)] px-4 py-3">
                 <h2 id="class-roster-heading" className="text-sm font-semibold">Class roster</h2>
-                {hasRoster && <StudentSearchInput value={search} onChange={setSearch} />}
+                {hasRoster && <StudentSearchInput value={search} onChange={setSearch} sortBy={sortBy} onSortByChange={setSortBy} />}
               </div>
               {hasRoster ? (
                 matchingRows.length === 0 ? (
