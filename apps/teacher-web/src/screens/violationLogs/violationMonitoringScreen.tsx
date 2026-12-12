@@ -5,6 +5,7 @@ import { TeacherHeader } from "../../components/layout/teacherHeader";
 import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { Pagination } from "../../components/shared/pagination";
 import { StudentSearchInput } from "../../components/shared/studentSearchInput";
+import type { StudentSortBy } from "../../components/shared/studentSearchInput";
 import { usePagination } from "../../hooks/usePagination";
 import { useViolationMonitoring } from "../../hooks/useViolationMonitoring";
 import { useRouterLogic } from "../../router/routerLogic";
@@ -146,14 +147,18 @@ export function ViolationMonitoringScreen() {
   } = useViolationMonitoring(classExamId);
 
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<StudentSortBy>("name");
   const normalizedSearch = search.trim().toLowerCase();
-  const matchesSearch = (name: string, idNumber: string) =>
-    name.toLowerCase().includes(normalizedSearch) || idNumber.toLowerCase().includes(normalizedSearch);
-  const matchingSessions = sessions.filter((session) => matchesSearch(session.studentName, session.studentIdNumber));
-  const matchingLogEntries = logEntries.filter((entry) => matchesSearch(entry.studentName, entry.studentIdNumber));
+  const matchesSearch = (name: string, idNumber: string) => name.toLowerCase().includes(normalizedSearch) || idNumber.toLowerCase().includes(normalizedSearch);
+  const compareStudents = (a: { studentName: string; studentIdNumber: string }, b: { studentName: string; studentIdNumber: string }) =>
+    sortBy === "name"
+      ? a.studentName.localeCompare(b.studentName, undefined, { sensitivity: "base" })
+      : a.studentIdNumber.localeCompare(b.studentIdNumber, undefined, { numeric: true, sensitivity: "base" });
+  const matchingSessions = sessions.filter((session) => matchesSearch(session.studentName, session.studentIdNumber)).sort(compareStudents);
+  const matchingLogEntries = logEntries.filter((entry) => matchesSearch(entry.studentName, entry.studentIdNumber)).sort(compareStudents);
   const selectedSession = sessions.find((session) => session.id === selectedSessionId);
-  const attemptsPage = usePagination(matchingSessions, 10, `${classExamId ?? ""}:${normalizedSearch}`);
-  const logPage = usePagination(matchingLogEntries, 10, `${classExamId ?? ""}:${normalizedSearch}`);
+  const attemptsPage = usePagination(matchingSessions, 10, `${classExamId ?? ""}:${normalizedSearch}:${sortBy}`);
+  const logPage = usePagination(matchingLogEntries, 10, `${classExamId ?? ""}:${normalizedSearch}:${sortBy}`);
   const activeRows = activeTab === "attempts" ? sessions : logEntries;
   const hasRows = classExamId !== null && activeRows.length > 0;
   const hasSearchableRows = sessions.length > 0 || logEntries.length > 0;
@@ -174,7 +179,7 @@ export function ViolationMonitoringScreen() {
         <TeacherHeader title="Violation Monitoring" />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-8 sm:py-6">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="sticky top-0 z-20 -mx-4 -mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[var(--color-base-200)] px-4 py-3 sm:-mx-8 sm:px-8">
               <button type="button" className={examSecondary} onClick={() => navigateTo("studentMonitoring")}>
                 <ArrowLeft size={15} aria-hidden="true" /> Back to Student Monitoring
               </button>
@@ -196,7 +201,7 @@ export function ViolationMonitoringScreen() {
               )}
             </div>
 
-            {hasSearchableRows && <StudentSearchInput value={search} onChange={setSearch} />}
+            {hasSearchableRows && <StudentSearchInput value={search} onChange={setSearch} sortBy={sortBy} onSortByChange={setSortBy} />}
 
             <div role="tablist" aria-label="Monitoring view" className="flex gap-4 border-b border-[var(--color-base-300)]">
               {tabs.map(({ id, label }) => (

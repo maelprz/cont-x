@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { ArrowLeft, ChevronRight, UserPlus } from "lucide-react";
 import { examPrimary, examSecondary } from "../../components/examLibrary/examDialog";
 import { TeacherHeader } from "../../components/layout/teacherHeader";
 import { TeacherSidebar } from "../../components/layout/teacherSidebar";
 import { Pagination } from "../../components/shared/pagination";
 import { StudentSearchInput } from "../../components/shared/studentSearchInput";
+import type { StudentSortBy } from "../../components/shared/studentSearchInput";
 import { EnrollStudentModal } from "../../components/subjectsClasses/enrollStudentModal";
 import { usePagination } from "../../hooks/usePagination";
 import { useToast } from "../../hooks/useToast";
@@ -30,14 +31,16 @@ function ClassRoster({ classInfo, onBack }: { classInfo: TeacherClass; onBack: (
   const [isSaving, setIsSaving] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
   const [rosterSearch, setRosterSearch] = useState("");
+  const [rosterSortBy, setRosterSortBy] = useState<StudentSortBy>("name");
   const { showToast } = useToast();
   const classId = classInfo.id;
   const normalizedSearch = rosterSearch.trim().toLowerCase();
-  const matchingStudents = (result?.data ?? []).filter((student) =>
-    student.fullName.toLowerCase().includes(normalizedSearch) ||
-    student.idNumber.toLowerCase().includes(normalizedSearch),
-  );
-  const roster = usePagination(matchingStudents, 10, normalizedSearch);
+  const matchingStudents = (result?.data ?? [])
+    .filter((student) => student.fullName.toLowerCase().includes(normalizedSearch) || student.idNumber.toLowerCase().includes(normalizedSearch))
+    .sort((a, b) => rosterSortBy === "name"
+      ? a.fullName.localeCompare(b.fullName, undefined, { sensitivity: "base" })
+      : a.idNumber.localeCompare(b.idNumber, undefined, { numeric: true, sensitivity: "base" }));
+  const roster = usePagination(matchingStudents, 10, `${normalizedSearch}:${rosterSortBy}`);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,14 +78,19 @@ function ClassRoster({ classInfo, onBack }: { classInfo: TeacherClass; onBack: (
 
   return (
     <>
-      <div>
+      <div className="sticky top-0 z-20 -mx-4 -mt-5 bg-[var(--color-base-200)] px-4 py-3 sm:-mx-8 sm:px-8">
         <button type="button" className={examSecondary} onClick={onBack}>
           <ArrowLeft size={15} aria-hidden="true" /> Back to My Classes
         </button>
+      </div>
+      <div>
         <h2 className="mt-4 text-lg font-semibold wrap-anywhere">{classInfo.name}</h2>
         <p className="mt-0.5 text-sm text-stone-600 wrap-anywhere">
           {[classInfo.subjectName, classInfo.code, classInfo.archived ? "Archived" : null].filter(Boolean).join(" · ")}
         </p>
+        <div className="mt-4">
+          <StudentSearchInput value={rosterSearch} onChange={setRosterSearch} sortBy={rosterSortBy} onSortByChange={setRosterSortBy} />
+        </div>
       </div>
       <section className={panel} aria-labelledby="my-class-roster-heading">
         <div className={`${row} items-end`}>
@@ -90,7 +98,6 @@ function ClassRoster({ classInfo, onBack }: { classInfo: TeacherClass; onBack: (
             <h3 id="my-class-roster-heading" className="text-sm font-semibold">Class roster</h3>
             {result?.data && <p className="text-xs text-stone-600">{result.data.length} enrolled</p>}
           </div>
-          <StudentSearchInput value={rosterSearch} onChange={setRosterSearch} />
           {!classInfo.archived && (
             <button type="button" className={examPrimary} onClick={() => {
               setEnrollError(null);
@@ -143,7 +150,13 @@ function MyClassesContent({ teacherId }: { teacherId: string }) {
   const [result, setResult] = useState<LoadResult<TeacherClass[]> | null>(null);
   const [revision, setRevision] = useState(0);
   const [selectedClass, setSelectedClass] = useState<TeacherClass | null>(null);
-  const classes = usePagination(result?.data ?? []);
+  const groupedClasses = (result?.data ?? []).reduce<Array<{ subject: string; classes: TeacherClass[] }>>((groups, classInfo) => {
+    const subject = classInfo.subjectName ?? "Other classes";
+    const existing = groups.find((group) => group.subject === subject);
+    if (existing) existing.classes.push(classInfo);
+    else groups.push({ subject, classes: [classInfo] });
+    return groups;
+  }, []).sort((a, b) => a.subject.localeCompare(b.subject, undefined, { sensitivity: "base" }));
 
   useEffect(() => {
     let cancelled = false;
@@ -159,10 +172,10 @@ function MyClassesContent({ teacherId }: { teacherId: string }) {
   }
 
   return (
-    <section className={panel} aria-label="Assigned classes">
+    <section aria-label="Assigned classes">
       {!result && <p role="status" className="px-4 py-3 text-sm">Loading classes…</p>}
       {result?.error && (
-        <div className={row}>
+        <div className={`${panel} ${row}`}>
           <p role="alert" className="text-sm text-red-700">{result.error}</p>
           <button type="button" className={examSecondary} onClick={() => {
             setResult(null);
@@ -171,28 +184,35 @@ function MyClassesContent({ teacherId }: { teacherId: string }) {
         </div>
       )}
       {result?.data && result.data.length === 0 && (
-        <p className="px-4 py-3 text-sm">You have no assigned classes yet.</p>
+        <p className={`${panel} px-4 py-5 text-sm`}>You have no assigned classes yet.</p>
       )}
-      {classes.items.length > 0 && (
-        <ul>
-          {classes.items.map((classInfo) => (
-            <li key={classInfo.id} className={row}>
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold wrap-anywhere">{classInfo.name}</h2>
-                <p className="text-xs text-stone-600 wrap-anywhere">
-                  {[classInfo.subjectName, classInfo.code, classInfo.archived ? "Archived" : null].filter(Boolean).join(" · ")}
-                </p>
-              </div>
-              <button type="button" className={examSecondary}
-                aria-label={`View roster for ${classInfo.name} (${classInfo.code})`}
-                onClick={() => setSelectedClass(classInfo)}>
-                View roster
-              </button>
-            </li>
+      {groupedClasses.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+          {groupedClasses.map(({ subject, classes: subjectClasses }) => (
+            <article key={subject} className="overflow-hidden rounded-xl border border-[var(--color-base-300)] bg-[var(--color-base-100)]">
+              <header className="flex items-center justify-between gap-3 border-b border-[var(--color-base-300)] px-4 py-4">
+                <h2 className="text-sm font-semibold wrap-anywhere">{subject}</h2>
+                <span className="shrink-0 text-xs text-stone-600">{subjectClasses.length} {subjectClasses.length === 1 ? "class" : "classes"}</span>
+              </header>
+              <ul aria-label={`${subject} classes`} className="space-y-2 p-3">
+                {subjectClasses.map((classInfo) => (
+                  <li key={classInfo.id}>
+                    <button type="button" className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-[var(--color-base-300)] bg-[var(--color-base-200)] px-3 py-2 text-left transition-colors hover:border-[#465a3b] hover:bg-[var(--color-base-100)] focus-visible:outline-2 focus-visible:outline-[#465a3b]"
+                      aria-label={`View roster for ${classInfo.name} (${classInfo.code})`}
+                      onClick={() => setSelectedClass(classInfo)}>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium wrap-anywhere">{classInfo.name}</span>
+                        <span className="block text-xs text-stone-600 wrap-anywhere">{classInfo.code}{classInfo.archived ? " · Archived" : ""}</span>
+                      </span>
+                      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-stone-600" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </article>
           ))}
-        </ul>
+        </div>
       )}
-      {classes.pageCount > 1 && <Pagination label="My Classes pages" {...classes} />}
     </section>
   );
 }
