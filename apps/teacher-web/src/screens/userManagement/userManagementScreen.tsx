@@ -1,9 +1,11 @@
 import { TeacherSelect } from "../../components/shared/teacherSelect";
+import { Pagination } from "../../components/shared/pagination";
 import { useState, useEffect } from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 import { AdminHeader } from "../../components/layoutAdmin/adminHeader";
 import { AdminAreaSidebar } from "../../components/layoutAdmin/adminAreaSidebar";
 import { useUserManagement } from "../../hooks/useUserManagement";
+import { usePagination } from "../../hooks/usePagination";
 import { getCurrentUser, type AuthUser } from "../../services/authService"; // new: tells us who is logged in
 import type {
   CreateUserPayload,
@@ -14,6 +16,7 @@ import { EditAccountDialog } from "../../components/userManagement/editAccountDi
 
 // new: the default password the server gives new accounts, read from the environment so it is never written in the code
 const DEFAULT_PASSWORD: string = import.meta.env.VITE_DEFAULT_ACCOUNT_PASSWORD ?? ""; // an empty string means the setting is missing, so the field stays blank
+const USERS_PER_PAGE = 20;
 
 // badge color per role
 const roleBadgeStyle: Record<UserRecord["role"], string> = {
@@ -108,6 +111,8 @@ export function UserManagementScreen() {
     return (roleFilter === "all" || roleFilter === role) &&
       `${user.first_name} ${user.last_name} ${user.email} ${user.id_number}`.toLowerCase().includes(query);
   });
+  const userPage = usePagination(filteredUsers, USERS_PER_PAGE, JSON.stringify([query, roleFilter, showDeleted]));
+  const firstVisible = (userPage.page - 1) * USERS_PER_PAGE + 1;
 
   // counts for the stat cards, derived from live data
   const totalTeachers = users.filter((u) => u.role === "teacher" && !u.is_archived).length;
@@ -414,11 +419,11 @@ export function UserManagementScreen() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredUsers.map((user, index) => (
+                  {userPage.items.map((user, index) => (
                     <tr
                       key={user.id}
                       className={`hover:bg-[var(--color-base-200)] ${
-                        index < filteredUsers.length - 1
+                        index < userPage.items.length - 1
                           ? "border-b border-[var(--color-base-300)]"
                           : ""
                       }`}
@@ -460,12 +465,18 @@ export function UserManagementScreen() {
                   No accounts match these filters.
                 </p>
               )}
+              <Pagination label="User directory pages" {...userPage} />
             </div>
           )}
 
-          <p className="text-xs opacity-50 mt-3">
-            Listing {filteredUsers.length} of {directoryUsers.length} records
-          </p>
+          {!isLoading && !error && (
+            <p className="text-xs opacity-50 mt-3">
+              {userPage.items.length > 0
+                ? `Showing ${firstVisible}–${firstVisible + userPage.items.length - 1} of ${filteredUsers.length} accounts`
+                : "Showing 0 accounts"}
+              {filteredUsers.length !== directoryUsers.length && ` · ${directoryUsers.length} in directory`}
+            </p>
+          )}
         </main>
       </div>
       {editedUser && (
